@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh as RefreshGlyph
-import androidx.compose.material.icons.filled.Search as SearchGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +23,6 @@ import com.file.manager.v2.data.Volume
 import java.io.File
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -61,8 +57,8 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
                 largeTitle = "File Manager",
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = { viewModel.openSearch() }) { Icon(Icons.Filled.SearchGlyph, "Search") }
-                    IconButton(onClick = { viewModel.refreshIndex() }) { Icon(Icons.Filled.RefreshGlyph, "Refresh") }
+                    IconButton(onClick = { viewModel.openSearch() }) { HeaderIcon(R.drawable.ic3d_search, "Search") }
+                    IconButton(onClick = { viewModel.refreshIndex() }) { HeaderIcon(R.drawable.ic3d_refresh, "Refresh") }
                 }
             )
         },

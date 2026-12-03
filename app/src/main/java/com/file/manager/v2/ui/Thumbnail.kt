@@ -7,6 +7,9 @@ import android.graphics.Canvas
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -14,12 +17,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.R
@@ -28,6 +35,7 @@ import com.file.manager.v2.data.FileItem
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Text
 
 private const val EDGE = 192
 
@@ -99,6 +107,56 @@ fun IconBadge(art: Int, size: Dp = 44.dp) {
     Image(painterResource(art), null, Modifier.size(size))
 }
 
+private data class FileStyle(val art: Int, val color: Color)
+
+private fun fileStyle(extension: String): FileStyle? = when (extension) {
+    "pdf" -> FileStyle(R.drawable.ic3d_pdf, Color(0xFFE5252A))
+    "doc", "docx", "odt", "rtf" -> FileStyle(R.drawable.ic3d_word, Color(0xFF2B579A))
+    "xls", "xlsx", "xlsm", "xlc", "ods" -> FileStyle(R.drawable.ic3d_excel, Color(0xFF217346))
+    "ppt", "pptx", "odp" -> FileStyle(R.drawable.ic3d_slides, Color(0xFFD24726))
+    "csv" -> FileStyle(R.drawable.ic3d_sheet, Color(0xFF0F9D8A))
+    "txt", "log" -> FileStyle(R.drawable.ic3d_text, Color(0xFF5F6B7A))
+    "md" -> FileStyle(R.drawable.ic3d_markdown, Color(0xFF7B4FD6))
+    "epub" -> FileStyle(R.drawable.ic3d_ebook, Color(0xFFB7791F))
+    "json", "xml", "html", "css", "js", "kt", "java", "py", "sh", "yml" ->
+        FileStyle(R.drawable.ic3d_code, Color(0xFF334155))
+    "zip", "rar", "7z", "tar", "gz", "xz" -> FileStyle(R.drawable.ic3d_archive, Color(0xFFC2660C))
+    "apk", "apks", "xapk" -> FileStyle(R.drawable.ic3d_app, Color(0xFF15803D))
+    else -> null
+}
+
+@Composable
+private fun TypedIcon(file: File, size: Dp) {
+    val extension = file.extension.lowercase()
+    val style = fileStyle(extension)
+    if (style == null) {
+        IconBadge(categoryArt(Category.of(file)), size)
+        return
+    }
+    val fontSize = with(LocalDensity.current) { (size * 0.2f).toSp() }
+    Box(Modifier.size(size)) {
+        IconBadge(style.art, size)
+        Text(
+            extension.uppercase().take(4),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .clip(RoundedCornerShape(4.dp))
+                .background(style.color)
+                .padding(horizontal = 3.dp),
+            color = Color.White,
+            fontSize = fontSize,
+            lineHeight = fontSize,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun HeaderIcon(art: Int, description: String, enabled: Boolean = true) {
+    Image(painterResource(art), description, Modifier.size(26.dp).alpha(if (enabled) 1f else 0.35f))
+}
+
 @Composable
 fun FileVisual(item: FileItem, thumbnails: Boolean, size: Dp = 44.dp) {
     val context = LocalContext.current
@@ -113,6 +171,6 @@ fun FileVisual(item: FileItem, thumbnails: Boolean, size: Dp = 44.dp) {
     if (bitmap != null) {
         Image(bitmap, null, Modifier.size(size).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
     } else {
-        IconBadge(if (item.isDirectory) R.drawable.ic3d_folder else categoryArt(Category.of(item.file)), size)
+        if (item.isDirectory) IconBadge(R.drawable.ic3d_folder, size) else TypedIcon(item.file, size)
     }
 }

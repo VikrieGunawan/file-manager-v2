@@ -11,15 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack as ArrowBackGlyph
-import androidx.compose.material.icons.automirrored.filled.ViewList as ViewListGlyph
 import androidx.compose.material.icons.filled.Add as AddGlyph
-import androidx.compose.material.icons.filled.Close as CloseGlyph
 import androidx.compose.material.icons.filled.ContentPaste as ContentPasteGlyph
-import androidx.compose.material.icons.filled.GridView as GridViewGlyph
-import androidx.compose.material.icons.filled.MoreHoriz as MoreHorizGlyph
-import androidx.compose.material.icons.filled.Search as SearchGlyph
-import androidx.compose.material.icons.filled.SelectAll as SelectAllGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.R
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
@@ -120,22 +114,22 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (selecting) {
-                        IconButton(onClick = { viewModel.select(emptyList()) }) { Icon(Icons.Filled.CloseGlyph, "Clear") }
+                        IconButton(onClick = { viewModel.select(emptyList()) }) { HeaderIcon(R.drawable.ic3d_close, "Clear") }
                     } else if (!atRoot) {
-                        IconButton(onClick = { viewModel.navigateUp() }) { Icon(Icons.AutoMirrored.Filled.ArrowBackGlyph, "Back") }
+                        IconButton(onClick = { viewModel.navigateUp() }) { HeaderIcon(R.drawable.ic3d_back, "Back") }
                     }
                 },
                 actions = {
                     if (selecting) {
                         IconButton(onClick = { viewModel.select(visible.map { it.file }) }) {
-                            Icon(Icons.Filled.SelectAllGlyph, "Select all")
+                            HeaderIcon(R.drawable.ic3d_select, "Select all")
                         }
                     } else if (viewModel.hasAccess) {
-                        IconButton(onClick = { viewModel.toggleSearch() }) { Icon(Icons.Filled.SearchGlyph, "Search") }
+                        IconButton(onClick = { viewModel.toggleSearch() }) { HeaderIcon(R.drawable.ic3d_search, "Search") }
                         IconButton(onClick = { viewModel.update { copy(grid = !grid) } }) {
-                            Icon(if (preferences.grid) Icons.AutoMirrored.Filled.ViewListGlyph else Icons.Filled.GridViewGlyph, "Change view")
+                            HeaderIcon(if (preferences.grid) R.drawable.ic3d_list else R.drawable.ic3d_grid, "Change view")
                         }
-                        IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreHorizGlyph, "Options") }
+                        IconButton(onClick = { showMenu = true }) { HeaderIcon(R.drawable.ic3d_options, "Options") }
                     }
                 },
                 bottomContent = {
@@ -206,7 +200,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                             summary = "Open the destination folder, then tap Paste",
                             endActions = {
                                 IconButton(onClick = { viewModel.clearClipboard() }) {
-                                    Icon(Icons.Filled.CloseGlyph, "Cancel")
+                                    HeaderIcon(R.drawable.ic3d_close, "Cancel")
                                 }
                             }
                         )

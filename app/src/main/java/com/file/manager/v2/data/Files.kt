@@ -38,7 +38,7 @@ enum class Category(val label: String, val extensions: Set<String>) {
     Images("Images", setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")),
     Videos("Videos", setOf("mp4", "mkv", "webm", "3gp", "avi", "mov", "ts")),
     Audio("Audio", setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus", "amr")),
-    Documents("Documents", setOf("pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "md", "epub")),
+    Documents("Documents", setOf("pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "md", "epub", "xlc", "xlsm", "odt", "ods", "odp", "rtf")),
     Apps("APKs", setOf("apk", "apks", "xapk")),
     Archives("Archives", setOf("zip", "rar", "7z", "tar", "gz", "xz"));
 

@@ -4,10 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack as ArrowBackGlyph
-import androidx.compose.material.icons.filled.Check as CheckGlyph
-import androidx.compose.material.icons.filled.Delete as DeleteGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.R
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.Files
 import com.file.manager.v2.data.TrashEntry
@@ -27,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -47,7 +43,7 @@ fun BackBar(
         title = title,
         subtitle = subtitle,
         scrollBehavior = scrollBehavior,
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBackGlyph, "Back") } },
+        navigationIcon = { IconButton(onClick = onBack) { HeaderIcon(R.drawable.ic3d_back, "Back") } },
         actions = { action() }
     )
 }
@@ -115,7 +111,7 @@ fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
                 onBack = onBack
             ) {
                 if (viewModel.trash.isNotEmpty()) {
-                    IconButton(onClick = { confirmEmpty = true }) { Icon(Icons.Filled.DeleteGlyph, "Empty") }
+                    IconButton(onClick = { confirmEmpty = true }) { HeaderIcon(R.drawable.ic3d_delete, "Empty") }
                 }
             }
         }
@@ -210,7 +206,7 @@ fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
                 onBack = { leave() }
             ) {
                 IconButton(onClick = { content?.let { save(it) } }, enabled = dirty) {
-                    Icon(Icons.Filled.CheckGlyph, "Save")
+                    HeaderIcon(R.drawable.ic3d_storage, "Save", dirty)
                 }
             }
         }

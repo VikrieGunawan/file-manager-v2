@@ -23,6 +23,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -44,7 +46,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.flow.collectLatest
@@ -157,9 +158,10 @@ fun LiquidBottomTabs(
                     shape = { Capsule() },
                     effects = {
                         vibrancy()
-                        blur(8f.dp.toPx())
-                        lens(24f.dp.toPx(), 24f.dp.toPx())
+                        blur(4f.dp.toPx())
+                        lens(16f.dp.toPx(), 24f.dp.toPx())
                     },
+                    shadow = null,
                     layerBlock = {
                         val progress = dampedDragAnimation.pressProgress
                         val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
@@ -178,11 +180,14 @@ fun LiquidBottomTabs(
 
         if (!showIndicator) return@BoxWithConstraints
 
+        val tabScale = remember(dampedDragAnimation) {
+            { lerp(1f, 1.2f, dampedDragAnimation.pressProgress) }
+        }
+        val selectedFill = if (isLightTheme) Color(0xFFF1F1F4) else Color(0xFF2C2C31)
+
         CompositionLocalProvider(
             LocalLiquidTabTint provides accentColor,
-            LocalLiquidBottomTabScale provides {
-                lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
-            }
+            LocalLiquidBottomTabScale provides tabScale
         ) {
             Row(
                 Modifier
@@ -192,27 +197,15 @@ fun LiquidBottomTabs(
                     .graphicsLayer {
                         translationX = panelOffset
                     }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { Capsule() },
-                        effects = {
-                            val progress = dampedDragAnimation.pressProgress
-                            vibrancy()
-                            blur(8f.dp.toPx())
-                            lens(
-                                24f.dp.toPx() * progress,
-                                24f.dp.toPx() * progress
-                            )
-                        },
-                        highlight = {
-                            val progress = dampedDragAnimation.pressProgress
-                            Highlight.Default.copy(alpha = progress)
-                        },
-                        onDrawSurface = { drawRect(containerColor) }
-                    )
-                    .then(interactiveHighlight.modifier)
                     .height(56f.dp)
                     .fillMaxWidth()
+                    .drawBehind {
+                        drawRoundRect(
+                            selectedFill,
+                            cornerRadius = CornerRadius(size.height / 2f),
+                            alpha = lerp(0.96f, 0.3f, dampedDragAnimation.pressProgress.fastCoerceIn(0f, 1f))
+                        )
+                    }
                     .padding(horizontal = 4f.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
@@ -236,24 +229,16 @@ fun LiquidBottomTabs(
                         val progress = dampedDragAnimation.pressProgress
                         lens(
                             10f.dp.toPx() * progress,
-                            14f.dp.toPx() * progress,
-                            chromaticAberration = true
+                            14f.dp.toPx() * progress
                         )
                     },
                     highlight = {
                         val progress = dampedDragAnimation.pressProgress
-                        Highlight.Default.copy(alpha = progress)
+                        if (progress > 0.01f) Highlight.Default.copy(alpha = progress) else null
                     },
                     shadow = {
                         val progress = dampedDragAnimation.pressProgress
-                        Shadow(alpha = progress)
-                    },
-                    innerShadow = {
-                        val progress = dampedDragAnimation.pressProgress
-                        InnerShadow(
-                            radius = 8f.dp * progress,
-                            alpha = progress
-                        )
+                        if (progress > 0.01f) Shadow(alpha = progress) else null
                     },
                     layerBlock = {
                         scaleX = dampedDragAnimation.scaleX
