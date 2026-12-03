@@ -7,6 +7,8 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,7 +34,31 @@ data class FileItem(
 
 data class Volume(val label: String, val root: File)
 
+enum class Category(val label: String, val extensions: Set<String>) {
+    Images("Images", setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")),
+    Videos("Videos", setOf("mp4", "mkv", "webm", "3gp", "avi", "mov", "ts")),
+    Audio("Audio", setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus", "amr")),
+    Documents("Documents", setOf("pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "md", "epub")),
+    Apps("APKs", setOf("apk", "apks", "xapk")),
+    Archives("Archives", setOf("zip", "rar", "7z", "tar", "gz", "xz"));
+
+    companion object {
+        fun of(file: File): Category? {
+            val extension = file.extension.lowercase()
+            return entries.firstOrNull { extension in it.extensions }
+        }
+    }
+}
+
+data class StorageIndex(
+    val categories: Map<Category, List<FileItem>>,
+    val recent: List<FileItem>,
+    val large: List<FileItem>
+)
+
 object Files {
+    private const val LARGE_FILE = 50L * 1024 * 1024
+
     fun volumes(context: Context): List<Volume> {
         val primary = Environment.getExternalStorageDirectory()
         val others = context.getExternalFilesDirs(null)
@@ -43,30 +69,106 @@ object Files {
             others.map { Volume("SD card (${it.name})", it) }
     }
 
-    fun list(directory: File, showHidden: Boolean, sort: SortMode): List<FileItem> {
+    fun item(file: File): FileItem {
+        val isDirectory = file.isDirectory
+        return FileItem(
+            file = file,
+            name = file.name,
+            isDirectory = isDirectory,
+            size = if (isDirectory) 0L else file.length(),
+            modified = file.lastModified(),
+            childCount = if (isDirectory) file.list()?.size ?: 0 else 0
+        )
+    }
+
+    fun list(directory: File, showHidden: Boolean): List<FileItem> {
         val children = directory.listFiles() ?: throw IOException("Cannot open this folder")
-        val items = children
-            .filter { showHidden || !it.name.startsWith(".") }
-            .map {
-                val isDirectory = it.isDirectory
-                FileItem(
-                    file = it,
-                    name = it.name,
-                    isDirectory = isDirectory,
-                    size = if (isDirectory) 0L else it.length(),
-                    modified = it.lastModified(),
-                    childCount = if (isDirectory) it.list()?.size ?: 0 else 0
-                )
-            }
+        return children.filter { showHidden || !it.name.startsWith(".") }.map(::item)
+    }
+
+    fun sort(items: List<FileItem>, mode: SortMode, descending: Boolean, foldersFirst: Boolean): List<FileItem> {
         val byName = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
-        val order = when (sort) {
+        var order: Comparator<FileItem> = when (mode) {
             SortMode.Name -> byName
             SortMode.Date -> compareByDescending<FileItem> { it.modified }.then(byName)
             SortMode.Size -> compareByDescending<FileItem> { it.size }.then(byName)
             SortMode.Type -> compareBy<FileItem> { it.file.extension.lowercase() }.then(byName)
         }
-        return items.sortedWith(compareByDescending<FileItem> { it.isDirectory }.then(order))
+        if (descending) order = order.reversed()
+        if (foldersFirst) order = compareByDescending<FileItem> { it.isDirectory }.then(order)
+        return items.sortedWith(order)
     }
+
+    fun search(directory: File, query: String, showHidden: Boolean, check: () -> Unit): List<FileItem> =
+        walk(directory, showHidden)
+            .onEach { check() }
+            .filter { it != directory && it.name.contains(query, ignoreCase = true) }
+            .take(500)
+            .map(::item)
+            .toList()
+
+    fun scan(root: File, check: () -> Unit): StorageIndex {
+        val categories = Category.entries.associateWith { mutableListOf<FileItem>() }
+        val large = mutableListOf<FileItem>()
+        walk(root, false).onEach { check() }.filter { it.isFile }.forEach {
+            val category = Category.of(it)
+            val size = it.length()
+            if (category != null || size >= LARGE_FILE) {
+                val entry = item(it)
+                if (category != null) categories.getValue(category).add(entry)
+                if (size >= LARGE_FILE) large.add(entry)
+            }
+        }
+        val sorted = categories.mapValues { entry -> entry.value.sortedByDescending { it.modified } }
+        return StorageIndex(
+            categories = sorted,
+            recent = sorted.values.flatten().sortedByDescending { it.modified }.take(10),
+            large = large.sortedByDescending { it.size }
+        )
+    }
+
+    fun duplicate(sources: List<File>) {
+        sources.forEach { source ->
+            val parent = source.parentFile ?: throw IOException("Cannot duplicate ${source.name}")
+            transfer(listOf(source), parent, move = false)
+        }
+    }
+
+    fun checksum(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    fun readText(file: File): String {
+        if (file.length() > 256 * 1024) throw IOException("File is too large to edit")
+        val bytes = file.readBytes()
+        if (bytes.contains(0)) throw IOException("This is not a text file")
+        return runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }
+            .getOrElse { throw IOException("This is not a UTF-8 text file") }
+    }
+
+    fun writeText(file: File, text: String) {
+        val temporary = File.createTempFile(".edit", ".tmp", file.parentFile)
+        try {
+            temporary.writeText(text)
+            if (!temporary.renameTo(file)) throw IOException("Cannot save ${file.name}")
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    private fun walk(root: File, showHidden: Boolean) = root.walkTopDown().onEnter {
+        it == root || ((showHidden || !it.name.startsWith(".")) &&
+            !(it.parentFile?.name == "Android" && (it.name == "data" || it.name == "obb")))
+    }.filter { showHidden || !it.name.startsWith(".") }
 
     fun create(parent: File, name: String, folder: Boolean) {
         val target = child(parent, name)
@@ -212,13 +314,13 @@ object Files {
         return File(parent, name)
     }
 
-    private fun isInside(file: File, folder: File): Boolean {
+    fun isInside(file: File, folder: File): Boolean {
         val path = file.canonicalPath
         val root = folder.canonicalPath
         return path == root || path.startsWith(root + File.separator)
     }
 
-    private fun unique(parent: File, name: String): File {
+    fun unique(parent: File, name: String): File {
         var target = File(parent, name)
         if (!target.exists()) return target
         val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length

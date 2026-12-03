@@ -2,45 +2,41 @@ package com.file.manager.v2.ui
 
 import android.Manifest
 import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
 import com.file.manager.v2.data.SortMode
+import java.io.File
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.BreadcrumbBar
+import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -48,39 +44,63 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.File
-import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Paste
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
-import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val filters = listOf("All", "Folders", "Images", "Videos", "Audio", "Documents")
+
+private fun matches(item: FileItem, filter: Int): Boolean = when (filter) {
+    0 -> true
+    1 -> item.isDirectory
+    else -> !item.isDirectory && Category.of(item.file)?.label == filters[filter]
+}
+
 @Composable
-fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean) {
+fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (File) -> Unit) {
     val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val preferences = viewModel.preferences
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var showMenu by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
-    var showSort by remember { mutableStateOf(false) }
     var creatingFolder by remember { mutableStateOf(true) }
     var showName by remember { mutableStateOf(false) }
     val selecting = viewModel.selection.isNotEmpty()
     val atRoot = viewModel.directory == viewModel.root
-    val visible = if (query.isBlank()) viewModel.items else viewModel.items.filter { it.name.contains(query, true) }
-    val closeSearch = {
-        searching = false
-        query = ""
+    val query = viewModel.query
+    val source = when {
+        query.isBlank() -> viewModel.items
+        viewModel.deepSearch -> viewModel.sorted(viewModel.results)
+        else -> viewModel.items.filter { it.name.contains(query, ignoreCase = true) }
     }
+    val visible = source.filter { matches(it, filter) }
+    val trail = generateSequence(viewModel.directory) { if (it == viewModel.root) null else it.parentFile }
+        .toList()
+        .asReversed()
+    val rootLabel = viewModel.volumes.firstOrNull { it.root == viewModel.root }?.label ?: "Storage"
 
-    LaunchedEffect(viewModel.directory) { closeSearch() }
+    LaunchedEffect(viewModel.directory) { filter = 0 }
 
-    BackHandler(enabled = active && (selecting || searching || !atRoot)) {
+    BackHandler(enabled = active && (selecting || viewModel.searching || !atRoot)) {
         when {
             selecting -> viewModel.select(emptyList())
-            searching -> closeSearch()
+            viewModel.searching -> viewModel.closeSearch()
             else -> viewModel.navigateUp()
+        }
+    }
+
+    val open: (FileItem) -> Unit = { item ->
+        when {
+            selecting -> viewModel.toggle(item.file)
+            item.isDirectory -> viewModel.navigate(item.file)
+            else -> runCatching { Files.open(context, item.file) }
+                .onFailure { viewModel.message = "Cannot open this file" }
         }
     }
 
@@ -92,13 +112,15 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean) {
                     atRoot -> "Files"
                     else -> viewModel.directory.name
                 },
-                subtitle = viewModel.directory.absolutePath,
+                subtitle = if (selecting) {
+                    Files.formatSize(viewModel.items.filter { it.file in viewModel.selection }.sumOf { it.size })
+                } else {
+                    "${visible.count { it.isDirectory }} folder(s), ${visible.count { !it.isDirectory }} file(s)"
+                },
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (selecting) {
-                        IconButton(onClick = { viewModel.select(emptyList()) }) {
-                            Icon(MiuixIcons.Close, "Clear selection")
-                        }
+                        IconButton(onClick = { viewModel.select(emptyList()) }) { Icon(MiuixIcons.Close, "Clear") }
                     } else if (!atRoot) {
                         IconButton(onClick = { viewModel.navigateUp() }) { Icon(MiuixIcons.Back, "Back") }
                     }
@@ -109,77 +131,146 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean) {
                             Icon(MiuixIcons.SelectAll, "Select all")
                         }
                     } else if (viewModel.hasAccess) {
-                        IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
-                            Icon(MiuixIcons.Search, "Search")
+                        IconButton(onClick = { viewModel.toggleSearch() }) { Icon(MiuixIcons.Search, "Search") }
+                        IconButton(onClick = { viewModel.update { copy(grid = !grid) } }) {
+                            Icon(if (preferences.grid) MiuixIcons.ListView else MiuixIcons.GridView, "Change view")
                         }
-                        IconButton(onClick = { showSort = true }) { Icon(MiuixIcons.Sort, "Sort") }
-                        IconButton(onClick = { showCreate = true }) { Icon(MiuixIcons.Add, "Create") }
+                        IconButton(onClick = { showMenu = true }) { Icon(MiuixIcons.More, "Options") }
                     }
                 },
                 bottomContent = {
-                    if (searching) {
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
-                            label = "Search in this folder",
-                            useLabelAsPlaceholder = true,
-                            singleLine = true
+                    Column {
+                        if (viewModel.searching) {
+                            TextField(
+                                value = query,
+                                onValueChange = { viewModel.search(it, viewModel.deepSearch) },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                                label = "Search files",
+                                useLabelAsPlaceholder = true,
+                                singleLine = true
+                            )
+                        }
+                        BreadcrumbBar(
+                            items = trail.map {
+                                BreadcrumbItem(it.absolutePath, if (it == viewModel.root) rootLabel else it.name)
+                            },
+                            onItemClick = { position -> trail.getOrNull(position)?.let { viewModel.navigate(it) } }
+                        )
+                        TabRow(
+                            tabs = filters,
+                            selectedTabIndex = filter,
+                            onTabSelected = { filter = it },
+                            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)
                         )
                     }
                 }
             )
         },
         floatingActionButton = {
-            if (viewModel.clipboard != null && !selecting) {
-                FloatingActionButton(onClick = { viewModel.paste() }, modifier = Modifier.padding(bottom = bottom)) {
-                    Icon(MiuixIcons.Paste, "Paste", tint = MiuixTheme.colorScheme.onPrimary)
+            if (viewModel.hasAccess && !selecting) {
+                FloatingActionButton(
+                    onClick = { if (viewModel.clipboard != null) viewModel.paste() else showCreate = true },
+                    modifier = Modifier.padding(bottom = bottom)
+                ) {
+                    Icon(
+                        if (viewModel.clipboard != null) MiuixIcons.Paste else MiuixIcons.Add,
+                        if (viewModel.clipboard != null) "Paste" else "Create",
+                        tint = MiuixTheme.colorScheme.onPrimary
+                    )
                 }
             }
         },
         popupHost = {}
     ) { padding ->
-        PageList(scrollBehavior, padding, bottom) {
+        PageList(scrollBehavior, padding, bottom, { viewModel.loading }, { viewModel.refresh() }) {
             if (!viewModel.hasAccess) {
                 item { PermissionCard(viewModel) }
-            } else {
-                viewModel.clipboard?.let { clipboard ->
-                    item {
-                        SectionCard {
-                            BasicComponent(
-                                title = "${clipboard.files.size} item(s) ready to ${if (clipboard.move) "move" else "copy"}",
-                                summary = "Open the destination folder, then tap Paste",
-                                endActions = {
-                                    IconButton(onClick = { viewModel.clearClipboard() }) {
-                                        Icon(MiuixIcons.Close, "Cancel")
-                                    }
+                return@PageList
+            }
+            if (viewModel.searching) {
+                item {
+                    SectionCard {
+                        SwitchPreference(
+                            checked = viewModel.deepSearch,
+                            onCheckedChange = { viewModel.search(query, it) },
+                            title = "Include subfolders"
+                        )
+                    }
+                }
+            }
+            viewModel.clipboard?.let { clipboard ->
+                item {
+                    SectionCard {
+                        BasicComponent(
+                            title = "${clipboard.files.size} item(s) ready to ${if (clipboard.move) "move" else "copy"}",
+                            summary = "Open the destination folder, then tap Paste",
+                            endActions = {
+                                IconButton(onClick = { viewModel.clearClipboard() }) {
+                                    Icon(MiuixIcons.Close, "Cancel")
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
                 }
-                if (visible.isEmpty()) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                            if (viewModel.loading) InfiniteProgressIndicator() else Text("No files")
-                        }
-                    }
+            }
+            if (visible.isEmpty()) {
+                item { EmptyState(viewModel.loading, "No files") }
+            }
+            if (preferences.grid) {
+                items(visible.chunked(3)) { row ->
+                    TileRow(row.map { item ->
+                        Tile(
+                            title = item.name,
+                            summary = when {
+                                item.file in viewModel.selection -> "Selected"
+                                item.isDirectory -> "${item.childCount} item(s)"
+                                else -> Files.formatSize(item.size)
+                            },
+                            visual = { FileVisual(item, preferences.thumbnails, 72.dp) },
+                            onLongClick = { viewModel.toggle(item.file) },
+                            onClick = { open(item) }
+                        )
+                    })
                 }
+            } else {
                 items(visible, key = { it.file.absolutePath }) { item ->
                     FileRow(
                         item = item,
-                        selecting = selecting,
-                        selected = item.file in viewModel.selection,
-                        onClick = {
-                            when {
-                                selecting -> viewModel.toggle(item.file)
-                                item.isDirectory -> viewModel.navigate(item.file)
-                                else -> runCatching { Files.open(context, item.file) }
-                                    .onFailure { viewModel.message = "Cannot open this file" }
-                            }
-                        },
-                        onLongClick = { viewModel.toggle(item.file) }
+                        thumbnails = preferences.thumbnails,
+                        selected = if (selecting) item.file in viewModel.selection else null,
+                        onClick = { open(item) },
+                        onLongClick = { viewModel.toggle(item.file) },
+                        favorite = item.file.absolutePath in viewModel.favorites
                     )
+                }
+            }
+        }
+        ActionSheet(showMenu, "Options", { showMenu = false }) {
+            SheetAction("New folder or file") {
+                showMenu = false
+                showCreate = true
+            }
+            SheetAction("Select all") {
+                viewModel.select(visible.map { it.file })
+                showMenu = false
+            }
+            val favorite = viewModel.directory.absolutePath in viewModel.favorites
+            SheetAction(if (favorite) "Remove folder from favorites" else "Add folder to favorites") {
+                viewModel.toggleFavorite(viewModel.directory)
+                showMenu = false
+            }
+            SheetAction("Show hidden files", if (preferences.hidden) "On" else "Off") {
+                viewModel.update { copy(hidden = !hidden) }
+                showMenu = false
+            }
+            SortMode.entries.forEach { mode ->
+                val current = mode == preferences.sort
+                SheetAction(
+                    "Sort by ${mode.label.lowercase()}",
+                    if (current) (if (preferences.descending) "Reversed" else "Selected") else null
+                ) {
+                    viewModel.update { copy(sort = mode, descending = current && !descending) }
+                    showMenu = false
                 }
             }
         }
@@ -189,14 +280,6 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean) {
                     creatingFolder = folder
                     showCreate = false
                     showName = true
-                }
-            }
-        }
-        ActionSheet(showSort, "Sort by", { showSort = false }) {
-            SortMode.entries.forEach { mode ->
-                SheetAction(mode.label, if (mode == viewModel.sort) "Selected" else null) {
-                    viewModel.updateSort(mode)
-                    showSort = false
                 }
             }
         }
@@ -211,36 +294,13 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean) {
 }
 
 @Composable
-private fun FileRow(item: FileItem, selecting: Boolean, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val detail = if (item.isDirectory) "${item.childCount} item(s)" else Files.formatSize(item.size)
-    SectionCard {
-        BasicComponent(
-            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
-            title = item.name,
-            summary = "$detail  |  ${Files.formatDate(item.modified)}",
-            startAction = {
-                Icon(
-                    if (item.isDirectory) MiuixIcons.Folder else MiuixIcons.File,
-                    null,
-                    Modifier.padding(end = 4.dp),
-                    tint = if (item.isDirectory) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
-                )
-            },
-            endActions = {
-                if (selecting) Checkbox(state = ToggleableState(selected), onClick = onClick)
-            }
-        )
-    }
-}
-
-@Composable
 private fun PermissionCard(viewModel: FileViewModel) {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
         val activity = context as? Activity
         if (result[permission] == false && activity?.shouldShowRequestPermissionRationale(permission) == false) {
-            openAppSettings(context)
+            openPermissionSettings(context)
         }
         viewModel.refreshAccess()
     }
@@ -254,7 +314,7 @@ private fun PermissionCard(viewModel: FileViewModel) {
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             onClick = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    openAllFilesSettings(context)
+                    openPermissionSettings(context)
                 } else {
                     launcher.launch(
                         arrayOf(
@@ -265,22 +325,5 @@ private fun PermissionCard(viewModel: FileViewModel) {
                 }
             }
         )
-    }
-}
-
-private fun openAppSettings(context: Context) {
-    context.startActivity(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-    )
-}
-
-@androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
-private fun openAllFilesSettings(context: Context) {
-    runCatching {
-        context.startActivity(
-            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
-        )
-    }.onFailure {
-        context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
     }
 }

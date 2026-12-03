@@ -14,46 +14,90 @@ import androidx.lifecycle.viewModelScope
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
 import com.file.manager.v2.data.SortMode
+import com.file.manager.v2.data.StorageIndex
+import com.file.manager.v2.data.Trash
+import com.file.manager.v2.data.TrashEntry
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class Clipboard(val files: List<File>, val move: Boolean)
 
+data class Preferences(
+    val theme: Int = 0,
+    val monet: Boolean = false,
+    val accent: Int = 0,
+    val floatingBar: Boolean = false,
+    val startPage: Int = 0,
+    val grid: Boolean = false,
+    val thumbnails: Boolean = true,
+    val hidden: Boolean = false,
+    val foldersFirst: Boolean = true,
+    val sort: SortMode = SortMode.Name,
+    val descending: Boolean = false,
+    val recycle: Boolean = true,
+    val confirmDelete: Boolean = true
+)
+
 class FileViewModel(application: Application) : AndroidViewModel(application) {
-    private val preferences = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val store = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private var loadJob: Job? = null
+    private var searchJob: Job? = null
+    private var indexJob: Job? = null
+    private var indexedAt = 0L
 
     val volumes = Files.volumes(application)
 
+    var preferences by mutableStateOf(load())
+        private set
+    var favorites by mutableStateOf(store.getStringSet("favorites", emptySet()).orEmpty().toSet())
+        private set
     var hasAccess by mutableStateOf(false)
         private set
     var root by mutableStateOf(volumes.first().root)
         private set
     var directory by mutableStateOf(volumes.first().root)
         private set
-    var items by mutableStateOf(emptyList<FileItem>())
-        private set
+    private var entries by mutableStateOf(emptyList<FileItem>())
+    val items: List<FileItem>
+        get() = sorted(entries)
     var selection by mutableStateOf(emptySet<File>())
         private set
     var clipboard by mutableStateOf<Clipboard?>(null)
         private set
-    var loading by mutableStateOf(false)
+    var index by mutableStateOf<StorageIndex?>(null)
+        private set
+    var trash by mutableStateOf(emptyList<TrashEntry>())
+        private set
+    var searching by mutableStateOf(false)
+        private set
+    var query by mutableStateOf("")
+        private set
+    var deepSearch by mutableStateOf(false)
+        private set
+    var results by mutableStateOf(emptyList<FileItem>())
+        private set
+    private var listing by mutableStateOf(false)
+    private var finding by mutableStateOf(false)
+    val loading: Boolean
+        get() = listing || finding
+    var draftFile by mutableStateOf<File?>(null)
+    var draft by mutableStateOf<String?>(null)
+    var draftChanged by mutableStateOf(false)
+    var indexing by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
+    var requestedPage by mutableStateOf<Int?>(null)
+    var pendingDelete by mutableStateOf<List<File>?>(null)
 
-    var themeMode by mutableStateOf(preferences.getInt("theme", 0))
-        private set
-    var monet by mutableStateOf(preferences.getBoolean("monet", false))
-        private set
-    var showHidden by mutableStateOf(preferences.getBoolean("hidden", false))
-        private set
-    var sort by mutableStateOf(SortMode.entries[preferences.getInt("sort", 0)])
-        private set
+    fun sorted(list: List<FileItem>) =
+        Files.sort(list, preferences.sort, preferences.descending, preferences.foldersFirst)
 
     fun refreshAccess() {
         hasAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -62,41 +106,97 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             getApplication<Application>()
                 .checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
-        if (hasAccess) refresh()
+        refresh()
+        if (System.currentTimeMillis() - indexedAt > 60_000) refreshIndex()
     }
 
     fun refresh() {
         if (!hasAccess) return
         loadJob?.cancel()
         val target = directory
-        val hidden = showHidden
-        val mode = sort
+        val hidden = preferences.hidden
         loadJob = viewModelScope.launch {
-            loading = true
-            val result = withContext(Dispatchers.IO) { runCatching { Files.list(target, hidden, mode) } }
+            listing = true
+            val result = withContext(Dispatchers.IO) { runCatching { Files.list(target, hidden) } }
             result.onFailure { message = it.message }
-            items = result.getOrDefault(emptyList())
+            entries = result.getOrDefault(emptyList())
             selection = selection.filter { it.exists() }.toSet()
-            loading = false
+            listing = false
+        }
+        runSearch()
+    }
+
+    fun refreshIndex() {
+        if (!hasAccess) return
+        indexJob?.cancel()
+        indexJob = viewModelScope.launch {
+            indexing = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching { Files.scan(volumes.first().root) { ensureActive() } }
+            }
+            ensureActive()
+            result.onSuccess {
+                index = it
+                indexedAt = System.currentTimeMillis()
+            }
+            indexing = false
         }
     }
 
-    fun openVolume(volume: File, target: File = volume) {
-        root = volume
+    fun refreshTrash() {
+        if (!hasAccess) return
+        viewModelScope.launch {
+            trash = withContext(Dispatchers.IO) { runCatching { Trash.list(volumes) }.getOrDefault(emptyList()) }
+        }
+    }
+
+    fun openFolder(target: File) {
+        if (hasAccess && !target.isDirectory) {
+            message = "Folder was not found"
+            return
+        }
+        root = volumes.firstOrNull { target.absolutePath.startsWith(it.root.absolutePath) }?.root
+            ?: volumes.first().root
         navigate(target)
+        requestedPage = 1
+    }
+
+    fun openSearch() {
+        openFolder(volumes.first().root)
+        searching = true
+        deepSearch = true
     }
 
     fun navigate(target: File) {
+        closeSearch()
         directory = target
-        items = emptyList()
+        entries = emptyList()
         selection = emptySet()
         refresh()
     }
 
-    fun navigateUp(): Boolean {
-        if (directory == root) return false
-        navigate(directory.parentFile ?: root)
-        return true
+    fun navigateUp() {
+        if (directory != root) navigate(directory.parentFile ?: root)
+    }
+
+    fun toggleSearch() {
+        if (searching) closeSearch() else searching = true
+    }
+
+    fun closeSearch() {
+        searching = false
+        query = ""
+        deepSearch = false
+        results = emptyList()
+        searchJob?.cancel()
+        finding = false
+    }
+
+    fun search(text: String, deep: Boolean) {
+        query = text
+        deepSearch = deep
+        results = emptyList()
+        runSearch()
     }
 
     fun toggle(file: File) {
@@ -107,8 +207,20 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         selection = files.toSet()
     }
 
-    fun copy(move: Boolean) {
-        clipboard = Clipboard(selection.toList(), move)
+    fun toggleFavorite(folder: File) {
+        val path = folder.absolutePath
+        favorites = if (path in favorites) favorites - path else favorites + path
+        store.edit().putStringSet("favorites", favorites).apply()
+    }
+
+    fun clearFavorites() {
+        favorites = emptySet()
+        store.edit().remove("favorites").apply()
+        message = "Favorites cleared"
+    }
+
+    fun copy(files: List<File>, move: Boolean) {
+        clipboard = Clipboard(files, move)
         selection = emptySet()
     }
 
@@ -132,38 +244,68 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     fun rename(file: File, name: String) = execute("Renamed") { Files.rename(file, name) }
 
-    fun delete(files: List<File>) = execute("Deleted") { Files.delete(files) }
+    fun requestDelete(files: List<File>) {
+        if (preferences.confirmDelete) pendingDelete = files else delete(files)
+    }
+
+    fun delete(files: List<File>) {
+        val recycle = preferences.recycle
+        execute(if (recycle) "Moved to recycle bin" else "Deleted") {
+            if (recycle) Trash.move(files, volumes) else Files.delete(files)
+        }
+    }
+
+    fun duplicate(files: List<File>) = execute("Duplicated") { Files.duplicate(files) }
 
     fun zip(files: List<File>) {
-        val target = directory
+        val target = files.firstOrNull()?.parentFile ?: return
         execute("Archive created") { Files.zip(files, target) }
     }
 
     fun unzip(file: File) {
-        val target = directory
+        val target = file.parentFile ?: return
         execute("Extracted") { Files.unzip(file, target) }
     }
 
-    fun updateTheme(value: Int) {
-        themeMode = value
-        preferences.edit().putInt("theme", value).apply()
+    fun restore(entry: TrashEntry) = execute("Restored") { Trash.restore(entry) }
+
+    fun purge(list: List<TrashEntry>) = execute("Permanently deleted") { Trash.remove(list) }
+
+    fun closeDraft() {
+        draftFile = null
+        draft = null
+        draftChanged = false
     }
 
-    fun updateMonet(value: Boolean) {
-        monet = value
-        preferences.edit().putBoolean("monet", value).apply()
+    fun update(change: Preferences.() -> Preferences) {
+        val previous = preferences
+        preferences = previous.change()
+        save(preferences)
+        if (previous.hidden != preferences.hidden) refresh()
     }
 
-    fun updateHidden(value: Boolean) {
-        showHidden = value
-        preferences.edit().putBoolean("hidden", value).apply()
-        refresh()
+    fun resetPreferences() {
+        update { Preferences() }
+        message = "Settings restored"
     }
 
-    fun updateSort(value: SortMode) {
-        sort = value
-        preferences.edit().putInt("sort", value.ordinal).apply()
-        refresh()
+    private fun runSearch() {
+        searchJob?.cancel()
+        finding = false
+        val text = query
+        if (!deepSearch || text.isBlank()) return
+        val target = directory
+        val hidden = preferences.hidden
+        searchJob = viewModelScope.launch {
+            delay(300)
+            finding = true
+            val found = withContext(Dispatchers.IO) {
+                runCatching { Files.search(target, text, hidden) { ensureActive() } }
+            }
+            ensureActive()
+            results = found.getOrDefault(emptyList())
+            finding = false
+        }
     }
 
     private fun execute(success: String, block: suspend () -> Unit) {
@@ -175,6 +317,45 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             message = result.exceptionOrNull()?.let { it.message ?: "Operation failed" } ?: success
             busy = false
             refresh()
+            refreshIndex()
+            refreshTrash()
         }
+    }
+
+    private fun load(): Preferences {
+        val base = Preferences()
+        return Preferences(
+            theme = store.getInt("theme", base.theme),
+            monet = store.getBoolean("monet", base.monet),
+            accent = store.getInt("accent", base.accent),
+            floatingBar = store.getBoolean("floatingBar", base.floatingBar),
+            startPage = store.getInt("startPage", base.startPage),
+            grid = store.getBoolean("grid", base.grid),
+            thumbnails = store.getBoolean("thumbnails", base.thumbnails),
+            hidden = store.getBoolean("hidden", base.hidden),
+            foldersFirst = store.getBoolean("foldersFirst", base.foldersFirst),
+            sort = SortMode.entries.getOrElse(store.getInt("sort", 0)) { base.sort },
+            descending = store.getBoolean("descending", base.descending),
+            recycle = store.getBoolean("recycle", base.recycle),
+            confirmDelete = store.getBoolean("confirmDelete", base.confirmDelete)
+        )
+    }
+
+    private fun save(value: Preferences) {
+        store.edit()
+            .putInt("theme", value.theme)
+            .putBoolean("monet", value.monet)
+            .putInt("accent", value.accent)
+            .putBoolean("floatingBar", value.floatingBar)
+            .putInt("startPage", value.startPage)
+            .putBoolean("grid", value.grid)
+            .putBoolean("thumbnails", value.thumbnails)
+            .putBoolean("hidden", value.hidden)
+            .putBoolean("foldersFirst", value.foldersFirst)
+            .putInt("sort", value.sort.ordinal)
+            .putBoolean("descending", value.descending)
+            .putBoolean("recycle", value.recycle)
+            .putBoolean("confirmDelete", value.confirmDelete)
+            .apply()
     }
 }
