@@ -25,6 +25,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+class OpenRequest(val file: File, val choose: Boolean)
+
 data class Clipboard(val files: List<File>, val move: Boolean)
 
 data class Preferences(
@@ -211,6 +213,26 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         val path = folder.absolutePath
         favorites = if (path in favorites) favorites - path else favorites + path
         store.edit().putStringSet("favorites", favorites).apply()
+    }
+
+    var openRequest by mutableStateOf<OpenRequest?>(null)
+
+    fun openFile(file: File, choose: Boolean = false) {
+        openRequest = OpenRequest(file, choose)
+    }
+
+    fun defaultApp(extension: String): String? = store.getString("open_${extension.lowercase()}", null)
+
+    fun setDefaultApp(extension: String, value: String?) {
+        if (extension.isEmpty()) return
+        store.edit().putString("open_${extension.lowercase()}", value).apply()
+    }
+
+    fun clearDefaultApps() {
+        val editor = store.edit()
+        store.all.keys.filter { it.startsWith("open_") }.forEach { editor.remove(it) }
+        editor.apply()
+        message = "Default apps cleared"
     }
 
     fun clearFavorites() {

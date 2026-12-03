@@ -57,7 +57,6 @@ private fun matches(item: FileItem, filter: Int): Boolean = when (filter) {
 
 @Composable
 fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (File) -> Unit) {
-    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
     val preferences = viewModel.preferences
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -93,8 +92,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
         when {
             selecting -> viewModel.toggle(item.file)
             item.isDirectory -> viewModel.navigate(item.file)
-            else -> runCatching { Files.open(context, item.file) }
-                .onFailure { viewModel.message = "Cannot open this file" }
+            else -> viewModel.openFile(item.file)
         }
     }
 

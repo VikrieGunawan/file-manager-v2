@@ -120,6 +120,7 @@ fun App(viewModel: FileViewModel) {
             entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
         }
         GlobalDialogs(viewModel)
+        OpenWithSheet(viewModel, edit)
     }
 }
 

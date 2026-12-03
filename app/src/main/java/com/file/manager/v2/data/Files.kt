@@ -263,12 +263,10 @@ object Files {
 
     fun totalSize(file: File): Long = file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    fun open(context: Context, file: File) {
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri(context, file), mimeType(file))
+    fun viewIntent(context: Context, file: File, type: String): Intent =
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri(context, file), type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, "Open with"))
-    }
 
     fun share(context: Context, files: List<File>) {
         val uris = ArrayList(files.filter { it.isFile }.map { uri(context, it) })
@@ -304,7 +302,7 @@ object Files {
     private fun uri(context: Context, file: File) =
         FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
 
-    private fun mimeType(file: File): String =
+    fun mimeType(file: File): String =
         MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
 
     private fun child(parent: File, name: String): File {

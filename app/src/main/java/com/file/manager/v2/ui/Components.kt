@@ -320,8 +320,7 @@ fun FileActions(
             if (single.isFile) {
                 SheetAction("Open with") {
                     act {
-                        runCatching { Files.open(context, single) }
-                            .onFailure { viewModel.message = "Cannot open this file" }
+                        viewModel.openFile(single, choose = true)
                     }
                 }
                 SheetAction("Edit as text") { act { onEdit(single) } }

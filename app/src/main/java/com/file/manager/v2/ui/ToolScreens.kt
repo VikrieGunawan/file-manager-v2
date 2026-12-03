@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
@@ -50,7 +49,6 @@ fun BackBar(
 
 @Composable
 fun CollectionScreen(viewModel: FileViewModel, name: String, onBack: () -> Unit, edit: (File) -> Unit) {
-    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
     val category = Category.entries.firstOrNull { it.name == name }
     val files = if (category == null) {
@@ -79,8 +77,7 @@ fun CollectionScreen(viewModel: FileViewModel, name: String, onBack: () -> Unit,
                     thumbnails = viewModel.preferences.thumbnails,
                     selected = null,
                     onClick = {
-                        runCatching { Files.open(context, item.file) }
-                            .onFailure { viewModel.message = "Cannot open this file" }
+                        viewModel.openFile(item.file)
                     },
                     onLongClick = {
                         target = item.file

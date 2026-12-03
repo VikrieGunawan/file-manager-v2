@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,7 +45,6 @@ private val shortcuts = listOf(
 
 @Composable
 fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
-    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
     val index = viewModel.index
     val primary = viewModel.volumes.first().root
@@ -146,8 +144,7 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
                         thumbnails = viewModel.preferences.thumbnails,
                         selected = null,
                         onClick = {
-                            runCatching { Files.open(context, item.file) }
-                                .onFailure { viewModel.message = "Cannot open this file" }
+                            viewModel.openFile(item.file)
                         },
                         onLongClick = { item.file.parentFile?.let { viewModel.openFolder(it) } }
                     )

@@ -169,6 +169,11 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                         onClick = { viewModel.clearFavorites() }
                     )
                     ArrowPreference(
+                        title = "Clear default apps",
+                        summary = "Forget Open with choices",
+                        onClick = { viewModel.clearDefaultApps() }
+                    )
+                    ArrowPreference(
                         title = "Reset settings",
                         startAction = { Leading(R.drawable.ic3d_reset) },
                         onClick = { confirmReset = true }
@@ -204,6 +209,8 @@ fun AboutScreen(onBack: () -> Unit) {
                     BasicComponent(title = "Package", summary = BuildConfig.APPLICATION_ID)
                     BasicComponent(title = "Developer", summary = "VikrieGunawan")
                     BasicComponent(title = "Interface", summary = "Built with Miuix")
+                    BasicComponent(title = "Icons", summary = "Soft 3D from iconsouk.com by Novissium (novissium.com), CC BY 4.0")
+                    BasicComponent(title = "More icons", summary = "Fluent Emoji and Fluent System Icons by Microsoft, MIT")
                 }
             }
         }
