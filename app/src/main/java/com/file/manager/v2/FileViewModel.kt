@@ -31,7 +31,7 @@ data class Preferences(
     val theme: Int = 0,
     val monet: Boolean = false,
     val accent: Int = 0,
-    val floatingBar: Boolean = false,
+    val liquidGlass: Boolean = true,
     val startPage: Int = 0,
     val grid: Boolean = false,
     val thumbnails: Boolean = true,
@@ -328,7 +328,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             theme = store.getInt("theme", base.theme),
             monet = store.getBoolean("monet", base.monet),
             accent = store.getInt("accent", base.accent),
-            floatingBar = store.getBoolean("floatingBar", base.floatingBar),
+            liquidGlass = store.getBoolean("liquidGlass", base.liquidGlass),
             startPage = store.getInt("startPage", base.startPage),
             grid = store.getBoolean("grid", base.grid),
             thumbnails = store.getBoolean("thumbnails", base.thumbnails),
@@ -346,7 +346,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             .putInt("theme", value.theme)
             .putBoolean("monet", value.monet)
             .putInt("accent", value.accent)
-            .putBoolean("floatingBar", value.floatingBar)
+            .putBoolean("liquidGlass", value.liquidGlass)
             .putInt("startPage", value.startPage)
             .putBoolean("grid", value.grid)
             .putBoolean("thumbnails", value.thumbnails)

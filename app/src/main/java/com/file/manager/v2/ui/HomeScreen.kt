@@ -7,6 +7,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile as InsertDriveFileGlyph
+import androidx.compose.material.icons.filled.Delete as DeleteGlyph
+import androidx.compose.material.icons.filled.Download as DownloadGlyph
+import androidx.compose.material.icons.filled.Image as ImageGlyph
+import androidx.compose.material.icons.filled.Layers as LayersGlyph
+import androidx.compose.material.icons.filled.Movie as MovieGlyph
+import androidx.compose.material.icons.filled.MusicNote as MusicNoteGlyph
+import androidx.compose.material.icons.filled.PhotoCamera as PhotoCameraGlyph
+import androidx.compose.material.icons.filled.Refresh as RefreshGlyph
+import androidx.compose.material.icons.filled.Search as SearchGlyph
+import androidx.compose.material.icons.filled.Star as StarGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,30 +43,18 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.File as FileIcon
-import top.yukonga.miuix.kmp.icon.extended.Image
-import top.yukonga.miuix.kmp.icon.extended.Layers
-import top.yukonga.miuix.kmp.icon.extended.Music
-import top.yukonga.miuix.kmp.icon.extended.Photos
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 const val LARGE_FILES = "Large"
 
 private val shortcuts = listOf(
-    Triple("Downloads", Environment.DIRECTORY_DOWNLOADS, MiuixIcons.Download),
-    Triple("Camera", Environment.DIRECTORY_DCIM, MiuixIcons.Photos),
-    Triple("Pictures", Environment.DIRECTORY_PICTURES, MiuixIcons.Image),
-    Triple("Movies", Environment.DIRECTORY_MOVIES, MiuixIcons.Play),
-    Triple("Music", Environment.DIRECTORY_MUSIC, MiuixIcons.Music),
-    Triple("Documents", Environment.DIRECTORY_DOCUMENTS, MiuixIcons.FileIcon)
+    Triple("Downloads", Environment.DIRECTORY_DOWNLOADS, Icons.Filled.DownloadGlyph),
+    Triple("Camera", Environment.DIRECTORY_DCIM, Icons.Filled.PhotoCameraGlyph),
+    Triple("Pictures", Environment.DIRECTORY_PICTURES, Icons.Filled.ImageGlyph),
+    Triple("Movies", Environment.DIRECTORY_MOVIES, Icons.Filled.MovieGlyph),
+    Triple("Music", Environment.DIRECTORY_MUSIC, Icons.Filled.MusicNoteGlyph),
+    Triple("Documents", Environment.DIRECTORY_DOCUMENTS, Icons.AutoMirrored.Filled.InsertDriveFileGlyph)
 )
 
 @Composable
@@ -70,8 +70,8 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
                 largeTitle = "File Manager",
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = { viewModel.openSearch() }) { Icon(MiuixIcons.Search, "Search") }
-                    IconButton(onClick = { viewModel.refreshIndex() }) { Icon(MiuixIcons.Refresh, "Refresh") }
+                    IconButton(onClick = { viewModel.openSearch() }) { Icon(Icons.Filled.SearchGlyph, "Search") }
+                    IconButton(onClick = { viewModel.refreshIndex() }) { Icon(Icons.Filled.RefreshGlyph, "Refresh") }
                 }
             )
         },
@@ -111,13 +111,13 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
                     ArrowPreference(
                         title = "Large files",
                         summary = "${index?.large?.size ?: 0} file(s) over 50 MB",
-                        startAction = { IconBadge(MiuixIcons.Layers, Color(0xFFFF9F1C), 40.dp) },
+                        startAction = { IconBadge(Icons.Filled.LayersGlyph, Color(0xFFFF9F1C), 40.dp) },
                         onClick = { push(Route.Collection(LARGE_FILES)) }
                     )
                     ArrowPreference(
                         title = "Recycle bin",
                         summary = "Restore deleted files",
-                        startAction = { IconBadge(MiuixIcons.Delete, Color(0xFFE5484D), 40.dp) },
+                        startAction = { IconBadge(Icons.Filled.DeleteGlyph, Color(0xFFE5484D), 40.dp) },
                         onClick = { push(Route.RecycleBin) }
                     )
                 }
@@ -144,7 +144,7 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
                             ArrowPreference(
                                 title = folder.name.ifEmpty { path },
                                 summary = path,
-                                startAction = { IconBadge(MiuixIcons.FavoritesFill, Color(0xFFFFB020), 40.dp) },
+                                startAction = { IconBadge(Icons.Filled.StarGlyph, Color(0xFFFFB020), 40.dp) },
                                 onClick = { viewModel.openFolder(folder) }
                             )
                         }

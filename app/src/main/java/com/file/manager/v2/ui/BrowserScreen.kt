@@ -10,6 +10,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack as ArrowBackGlyph
+import androidx.compose.material.icons.automirrored.filled.ViewList as ViewListGlyph
+import androidx.compose.material.icons.filled.Add as AddGlyph
+import androidx.compose.material.icons.filled.Close as CloseGlyph
+import androidx.compose.material.icons.filled.ContentPaste as ContentPasteGlyph
+import androidx.compose.material.icons.filled.GridView as GridViewGlyph
+import androidx.compose.material.icons.filled.MoreHoriz as MoreHorizGlyph
+import androidx.compose.material.icons.filled.Search as SearchGlyph
+import androidx.compose.material.icons.filled.SelectAll as SelectAllGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,16 +50,6 @@ import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Paste
-import top.yukonga.miuix.kmp.icon.extended.Search
-import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -120,22 +120,22 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (selecting) {
-                        IconButton(onClick = { viewModel.select(emptyList()) }) { Icon(MiuixIcons.Close, "Clear") }
+                        IconButton(onClick = { viewModel.select(emptyList()) }) { Icon(Icons.Filled.CloseGlyph, "Clear") }
                     } else if (!atRoot) {
-                        IconButton(onClick = { viewModel.navigateUp() }) { Icon(MiuixIcons.Back, "Back") }
+                        IconButton(onClick = { viewModel.navigateUp() }) { Icon(Icons.AutoMirrored.Filled.ArrowBackGlyph, "Back") }
                     }
                 },
                 actions = {
                     if (selecting) {
                         IconButton(onClick = { viewModel.select(visible.map { it.file }) }) {
-                            Icon(MiuixIcons.SelectAll, "Select all")
+                            Icon(Icons.Filled.SelectAllGlyph, "Select all")
                         }
                     } else if (viewModel.hasAccess) {
-                        IconButton(onClick = { viewModel.toggleSearch() }) { Icon(MiuixIcons.Search, "Search") }
+                        IconButton(onClick = { viewModel.toggleSearch() }) { Icon(Icons.Filled.SearchGlyph, "Search") }
                         IconButton(onClick = { viewModel.update { copy(grid = !grid) } }) {
-                            Icon(if (preferences.grid) MiuixIcons.ListView else MiuixIcons.GridView, "Change view")
+                            Icon(if (preferences.grid) Icons.AutoMirrored.Filled.ViewListGlyph else Icons.Filled.GridViewGlyph, "Change view")
                         }
-                        IconButton(onClick = { showMenu = true }) { Icon(MiuixIcons.More, "Options") }
+                        IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreHorizGlyph, "Options") }
                     }
                 },
                 bottomContent = {
@@ -173,7 +173,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                     modifier = Modifier.padding(bottom = bottom)
                 ) {
                     Icon(
-                        if (viewModel.clipboard != null) MiuixIcons.Paste else MiuixIcons.Add,
+                        if (viewModel.clipboard != null) Icons.Filled.ContentPasteGlyph else Icons.Filled.AddGlyph,
                         if (viewModel.clipboard != null) "Paste" else "Create",
                         tint = MiuixTheme.colorScheme.onPrimary
                     )
@@ -206,7 +206,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                             summary = "Open the destination folder, then tap Paste",
                             endActions = {
                                 IconButton(onClick = { viewModel.clearClipboard() }) {
-                                    Icon(MiuixIcons.Close, "Cancel")
+                                    Icon(Icons.Filled.CloseGlyph, "Cancel")
                                 }
                             }
                         )

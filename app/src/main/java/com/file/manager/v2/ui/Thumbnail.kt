@@ -11,6 +11,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile as InsertDriveFileGlyph
+import androidx.compose.material.icons.filled.Android as AndroidGlyph
+import androidx.compose.material.icons.filled.Description as DescriptionGlyph
+import androidx.compose.material.icons.filled.Folder as FolderGlyph
+import androidx.compose.material.icons.filled.FolderZip as FolderZipGlyph
+import androidx.compose.material.icons.filled.Image as ImageGlyph
+import androidx.compose.material.icons.filled.Movie as MovieGlyph
+import androidx.compose.material.icons.filled.MusicNote as MusicNoteGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -31,15 +40,6 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ConvertFile
-import top.yukonga.miuix.kmp.icon.extended.File as FileIcon
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.Image as ImageIcon
-import top.yukonga.miuix.kmp.icon.extended.Layers
-import top.yukonga.miuix.kmp.icon.extended.Music
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Play
 
 private const val EDGE = 192
 
@@ -97,13 +97,13 @@ object Thumbnails {
 }
 
 fun categoryStyle(category: Category?): Pair<ImageVector, Color> = when (category) {
-    Category.Images -> MiuixIcons.ImageIcon to Color(0xFF2E9BFF)
-    Category.Videos -> MiuixIcons.Play to Color(0xFFFF5A5F)
-    Category.Audio -> MiuixIcons.Music to Color(0xFFA066FF)
-    Category.Documents -> MiuixIcons.Notes to Color(0xFF22B573)
-    Category.Apps -> MiuixIcons.Layers to Color(0xFF14B8A6)
-    Category.Archives -> MiuixIcons.ConvertFile to Color(0xFFFF9F1C)
-    null -> MiuixIcons.FileIcon to Color(0xFF8A8F99)
+    Category.Images -> Icons.Filled.ImageGlyph to Color(0xFF2E9BFF)
+    Category.Videos -> Icons.Filled.MovieGlyph to Color(0xFFFF5A5F)
+    Category.Audio -> Icons.Filled.MusicNoteGlyph to Color(0xFFA066FF)
+    Category.Documents -> Icons.Filled.DescriptionGlyph to Color(0xFF22B573)
+    Category.Apps -> Icons.Filled.AndroidGlyph to Color(0xFF14B8A6)
+    Category.Archives -> Icons.Filled.FolderZipGlyph to Color(0xFFFF9F1C)
+    null -> Icons.AutoMirrored.Filled.InsertDriveFileGlyph to Color(0xFF8A8F99)
 }
 
 @Composable
@@ -130,7 +130,7 @@ fun FileVisual(item: FileItem, thumbnails: Boolean, size: Dp = 44.dp) {
     if (bitmap != null) {
         Image(bitmap, null, Modifier.size(size).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
     } else if (item.isDirectory) {
-        IconBadge(MiuixIcons.Folder, Color(0xFFFFB020), size)
+        IconBadge(Icons.Filled.FolderGlyph, Color(0xFFFFB020), size)
     } else {
         val (icon, color) = categoryStyle(Category.of(item.file))
         IconBadge(icon, color, size)

@@ -4,6 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack as ArrowBackGlyph
+import androidx.compose.material.icons.filled.Check as CheckGlyph
+import androidx.compose.material.icons.filled.Delete as DeleteGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,10 +34,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Ok
 
 @Composable
 fun BackBar(
@@ -47,7 +47,7 @@ fun BackBar(
         title = title,
         subtitle = subtitle,
         scrollBehavior = scrollBehavior,
-        navigationIcon = { IconButton(onClick = onBack) { Icon(MiuixIcons.Back, "Back") } },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBackGlyph, "Back") } },
         actions = { action() }
     )
 }
@@ -115,7 +115,7 @@ fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
                 onBack = onBack
             ) {
                 if (viewModel.trash.isNotEmpty()) {
-                    IconButton(onClick = { confirmEmpty = true }) { Icon(MiuixIcons.Delete, "Empty") }
+                    IconButton(onClick = { confirmEmpty = true }) { Icon(Icons.Filled.DeleteGlyph, "Empty") }
                 }
             }
         }
@@ -210,7 +210,7 @@ fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
                 onBack = { leave() }
             ) {
                 IconButton(onClick = { content?.let { save(it) } }, enabled = dirty) {
-                    Icon(MiuixIcons.Ok, "Save")
+                    Icon(Icons.Filled.CheckGlyph, "Save")
                 }
             }
         }

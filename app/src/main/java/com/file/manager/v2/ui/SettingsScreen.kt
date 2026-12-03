@@ -2,6 +2,13 @@ package com.file.manager.v2.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete as DeleteGlyph
+import androidx.compose.material.icons.filled.Folder as FolderGlyph
+import androidx.compose.material.icons.filled.Info as InfoGlyph
+import androidx.compose.material.icons.filled.Lock as LockGlyph
+import androidx.compose.material.icons.filled.Palette as PaletteGlyph
+import androidx.compose.material.icons.filled.RestartAlt as RestartAltGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,13 +28,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Lock
-import top.yukonga.miuix.kmp.icon.extended.Reset
-import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -53,7 +53,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     ArrowPreference(
                         title = "File Manager V2",
                         summary = "Version ${BuildConfig.VERSION_NAME}",
-                        startAction = { Leading(MiuixIcons.Folder, 0xFF3482FF) },
+                        startAction = { Leading(Icons.Filled.FolderGlyph, 0xFF3482FF) },
                         onClick = { push(Route.About) }
                     )
                 }
@@ -65,7 +65,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                         items = listOf("System", "Light", "Dark"),
                         selectedIndex = preferences.theme,
                         title = "Theme",
-                        startAction = { Leading(MiuixIcons.Theme, 0xFFA066FF) },
+                        startAction = { Leading(Icons.Filled.PaletteGlyph, 0xFFA066FF) },
                         onSelectedIndexChange = { viewModel.update { copy(theme = it) } }
                     )
                     SwitchPreference(
@@ -83,9 +83,10 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                         onSelectedIndexChange = { viewModel.update { copy(accent = it) } }
                     )
                     SwitchPreference(
-                        checked = preferences.floatingBar,
-                        onCheckedChange = { viewModel.update { copy(floatingBar = it) } },
-                        title = "Floating navigation bar"
+                        checked = preferences.liquidGlass,
+                        onCheckedChange = { viewModel.update { copy(liquidGlass = it) } },
+                        title = "Liquid glass navigation",
+                        summary = "Full effect on Android 13 and newer"
                     )
                     OverlayDropdownPreference(
                         items = listOf("Home", "Files"),
@@ -149,7 +150,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     )
                     ArrowPreference(
                         title = "Recycle bin",
-                        startAction = { Leading(MiuixIcons.Delete, 0xFFE5484D) },
+                        startAction = { Leading(Icons.Filled.DeleteGlyph, 0xFFE5484D) },
                         onClick = { push(Route.RecycleBin) }
                     )
                 }
@@ -160,7 +161,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     ArrowPreference(
                         title = "Storage permission",
                         summary = if (viewModel.hasAccess) "Granted" else "Not granted",
-                        startAction = { Leading(MiuixIcons.Lock, 0xFF22B573) },
+                        startAction = { Leading(Icons.Filled.LockGlyph, 0xFF22B573) },
                         onClick = { openPermissionSettings(context) }
                     )
                     ArrowPreference(
@@ -177,12 +178,12 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     )
                     ArrowPreference(
                         title = "Reset settings",
-                        startAction = { Leading(MiuixIcons.Reset, 0xFFFF9F1C) },
+                        startAction = { Leading(Icons.Filled.RestartAltGlyph, 0xFFFF9F1C) },
                         onClick = { confirmReset = true }
                     )
                     ArrowPreference(
                         title = "About",
-                        startAction = { Leading(MiuixIcons.Info, 0xFF2E9BFF) },
+                        startAction = { Leading(Icons.Filled.InfoGlyph, 0xFF2E9BFF) },
                         onClick = { push(Route.About) }
                     )
                 }
