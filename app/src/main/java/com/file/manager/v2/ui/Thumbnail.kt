@@ -7,39 +7,27 @@ import android.graphics.Canvas
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile as InsertDriveFileGlyph
-import androidx.compose.material.icons.filled.Android as AndroidGlyph
-import androidx.compose.material.icons.filled.Description as DescriptionGlyph
-import androidx.compose.material.icons.filled.Folder as FolderGlyph
-import androidx.compose.material.icons.filled.FolderZip as FolderZipGlyph
-import androidx.compose.material.icons.filled.Image as ImageGlyph
-import androidx.compose.material.icons.filled.Movie as MovieGlyph
-import androidx.compose.material.icons.filled.MusicNote as MusicNoteGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.file.manager.v2.R
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.FileItem
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Icon
 
 private const val EDGE = 192
 
@@ -96,24 +84,19 @@ object Thumbnails {
     }
 }
 
-fun categoryStyle(category: Category?): Pair<ImageVector, Color> = when (category) {
-    Category.Images -> Icons.Filled.ImageGlyph to Color(0xFF2E9BFF)
-    Category.Videos -> Icons.Filled.MovieGlyph to Color(0xFFFF5A5F)
-    Category.Audio -> Icons.Filled.MusicNoteGlyph to Color(0xFFA066FF)
-    Category.Documents -> Icons.Filled.DescriptionGlyph to Color(0xFF22B573)
-    Category.Apps -> Icons.Filled.AndroidGlyph to Color(0xFF14B8A6)
-    Category.Archives -> Icons.Filled.FolderZipGlyph to Color(0xFFFF9F1C)
-    null -> Icons.AutoMirrored.Filled.InsertDriveFileGlyph to Color(0xFF8A8F99)
+fun categoryArt(category: Category?): Int = when (category) {
+    Category.Images -> R.drawable.ic3d_picture
+    Category.Videos -> R.drawable.ic3d_video
+    Category.Audio -> R.drawable.ic3d_audio
+    Category.Documents -> R.drawable.ic3d_document
+    Category.Apps -> R.drawable.ic3d_app
+    Category.Archives -> R.drawable.ic3d_archive
+    null -> R.drawable.ic3d_file
 }
 
 @Composable
-fun IconBadge(icon: ImageVector, color: Color, size: Dp = 44.dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, null, Modifier.size(size / 2), tint = color)
-    }
+fun IconBadge(art: Int, size: Dp = 44.dp) {
+    Image(painterResource(art), null, Modifier.size(size))
 }
 
 @Composable
@@ -129,10 +112,7 @@ fun FileVisual(item: FileItem, thumbnails: Boolean, size: Dp = 44.dp) {
     val bitmap = image
     if (bitmap != null) {
         Image(bitmap, null, Modifier.size(size).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
-    } else if (item.isDirectory) {
-        IconBadge(Icons.Filled.FolderGlyph, Color(0xFFFFB020), size)
     } else {
-        val (icon, color) = categoryStyle(Category.of(item.file))
-        IconBadge(icon, color, size)
+        IconBadge(if (item.isDirectory) R.drawable.ic3d_folder else categoryArt(Category.of(item.file)), size)
     }
 }

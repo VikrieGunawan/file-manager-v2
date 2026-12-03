@@ -6,12 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove as DriveFileMoveGlyph
@@ -32,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.R
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.io.File
@@ -114,7 +112,7 @@ fun App(viewModel: FileViewModel) {
             if (viewModel.requestedPage != null) while (backStack.size > 1) backStack.removeLastOrNull()
         }
 
-        NavDisplay(backStack = backStack, onBack = back, transition = SmoothTransition) {
+        NavDisplay(backStack = backStack, onBack = back) {
             entry<Route.Main> { MainScreen(viewModel, active = backStack.size == 1, push = push, edit = edit) }
             entry<Route.About> { AboutScreen(back) }
             entry<Route.RecycleBin> { RecycleBinScreen(viewModel, back) }
@@ -145,14 +143,17 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
 
     val items = if (selecting) {
         listOf(
-            BarItem(Icons.Filled.ContentCopyGlyph, "Copy", false) { viewModel.copy(selected, move = false) },
-            BarItem(Icons.AutoMirrored.Filled.DriveFileMoveGlyph, "Move", false) { viewModel.copy(selected, move = true) },
-            BarItem(Icons.Filled.DeleteGlyph, "Delete", false) { viewModel.requestDelete(selected) },
-            BarItem(Icons.Filled.MoreHorizGlyph, "More", false) { showActions = true }
+            BarItem(Icons.Filled.ContentCopyGlyph, R.drawable.ic3d_copy, "Copy", false) { viewModel.copy(selected, move = false) },
+            BarItem(Icons.AutoMirrored.Filled.DriveFileMoveGlyph, R.drawable.ic3d_move, "Move", false) { viewModel.copy(selected, move = true) },
+            BarItem(Icons.Filled.DeleteGlyph, R.drawable.ic3d_delete, "Delete", false) { viewModel.requestDelete(selected) },
+            BarItem(Icons.Filled.MoreHorizGlyph, R.drawable.ic3d_more, "More", false) { showActions = true }
         )
     } else {
-        listOf(Icons.Filled.HomeGlyph to "Home", Icons.Filled.FolderGlyph to "Files", Icons.Filled.SettingsGlyph to "Settings")
-            .mapIndexed { index, (icon, label) -> BarItem(icon, label, pager.targetPage == index) { show(index) } }
+        listOf(
+            Triple(Icons.Filled.HomeGlyph, R.drawable.ic3d_home, "Home"),
+            Triple(Icons.Filled.FolderGlyph, R.drawable.ic3d_folder, "Files"),
+            Triple(Icons.Filled.SettingsGlyph, R.drawable.ic3d_gear, "Settings")
+        ).mapIndexed { index, (icon, art, label) -> BarItem(icon, art, label, pager.targetPage == index) { show(index) } }
     }
 
     val surface = MiuixTheme.colorScheme.surface
@@ -164,7 +165,7 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
     Scaffold(
         bottomBar = {
             if (viewModel.preferences.liquidGlass) {
-                GlassNavigationBar(backdrop, items)
+                GlassNavigationBar(backdrop, items, selecting) { pager.targetPage }
             } else {
                 NavigationBar {
                     items.forEach { NavigationBarItem(it.selected, it.onClick, it.icon, it.label) }
@@ -176,11 +177,7 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
             state = pager,
             modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
             userScrollEnabled = viewModel.selection.isEmpty(),
-            beyondViewportPageCount = 2,
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pager,
-                snapAnimationSpec = spring(stiffness = Spring.StiffnessLow)
-            )
+            beyondViewportPageCount = 2
         ) { page ->
             val bottom = padding.calculateBottomPadding()
             when (page) {

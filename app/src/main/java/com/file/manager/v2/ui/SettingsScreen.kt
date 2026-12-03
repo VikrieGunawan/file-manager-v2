@@ -2,26 +2,18 @@ package com.file.manager.v2.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete as DeleteGlyph
-import androidx.compose.material.icons.filled.Folder as FolderGlyph
-import androidx.compose.material.icons.filled.Info as InfoGlyph
-import androidx.compose.material.icons.filled.Lock as LockGlyph
-import androidx.compose.material.icons.filled.Palette as PaletteGlyph
-import androidx.compose.material.icons.filled.RestartAlt as RestartAltGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.BuildConfig
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.R
 import com.file.manager.v2.data.SortMode
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -33,8 +25,8 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
-private fun Leading(icon: ImageVector, color: Long) {
-    Box(Modifier.padding(end = 4.dp)) { IconBadge(icon, Color(color), 40.dp) }
+private fun Leading(art: Int) {
+    Box(Modifier.padding(end = 4.dp)) { IconBadge(art, 36.dp) }
 }
 
 @Composable
@@ -53,7 +45,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     ArrowPreference(
                         title = "File Manager V2",
                         summary = "Version ${BuildConfig.VERSION_NAME}",
-                        startAction = { Leading(Icons.Filled.FolderGlyph, 0xFF3482FF) },
+                        startAction = { Leading(R.drawable.ic3d_folder) },
                         onClick = { push(Route.About) }
                     )
                 }
@@ -65,7 +57,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                         items = listOf("System", "Light", "Dark"),
                         selectedIndex = preferences.theme,
                         title = "Theme",
-                        startAction = { Leading(Icons.Filled.PaletteGlyph, 0xFFA066FF) },
+                        startAction = { Leading(R.drawable.ic3d_theme) },
                         onSelectedIndexChange = { viewModel.update { copy(theme = it) } }
                     )
                     SwitchPreference(
@@ -150,7 +142,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     )
                     ArrowPreference(
                         title = "Recycle bin",
-                        startAction = { Leading(Icons.Filled.DeleteGlyph, 0xFFE5484D) },
+                        startAction = { Leading(R.drawable.ic3d_delete) },
                         onClick = { push(Route.RecycleBin) }
                     )
                 }
@@ -161,7 +153,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     ArrowPreference(
                         title = "Storage permission",
                         summary = if (viewModel.hasAccess) "Granted" else "Not granted",
-                        startAction = { Leading(Icons.Filled.LockGlyph, 0xFF22B573) },
+                        startAction = { Leading(R.drawable.ic3d_lock) },
                         onClick = { openPermissionSettings(context) }
                     )
                     ArrowPreference(
@@ -178,12 +170,12 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     )
                     ArrowPreference(
                         title = "Reset settings",
-                        startAction = { Leading(Icons.Filled.RestartAltGlyph, 0xFFFF9F1C) },
+                        startAction = { Leading(R.drawable.ic3d_reset) },
                         onClick = { confirmReset = true }
                     )
                     ArrowPreference(
                         title = "About",
-                        startAction = { Leading(Icons.Filled.InfoGlyph, 0xFF2E9BFF) },
+                        startAction = { Leading(R.drawable.ic3d_info) },
                         onClick = { push(Route.About) }
                     )
                 }
