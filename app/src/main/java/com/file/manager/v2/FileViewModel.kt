@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Cleaner
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
@@ -36,6 +37,7 @@ data class Preferences(
     val monet: Boolean = false,
     val accent: Int = 0,
     val liquidGlass: Boolean = true,
+    val icons3d: Boolean = true,
     val startPage: Int = 0,
     val grid: Boolean = false,
     val thumbnails: Boolean = true,
@@ -250,8 +252,25 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     var openRequest by mutableStateOf<OpenRequest?>(null)
 
+    var archiveRequest by mutableStateOf<File?>(null)
+
+    val archive = ArchiveSession(viewModelScope) { text, remove ->
+        message = text
+        refresh()
+        refreshIndex()
+        if (remove.isNotEmpty()) delete(remove)
+    }
+
+    fun openArchive(file: File) {
+        archiveRequest = file
+    }
+
     fun openFile(file: File, choose: Boolean = false) {
-        openRequest = OpenRequest(file, choose)
+        if (!choose && Archives.supports(file) && defaultApp(file.extension) == null) {
+            openArchive(file)
+        } else {
+            openRequest = OpenRequest(file, choose)
+        }
     }
 
     fun defaultApp(extension: String): String? = store.getString("open_${extension.lowercase()}", null)
@@ -317,11 +336,6 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         execute("Archive created") { Files.zip(files, target) }
     }
 
-    fun unzip(file: File) {
-        val target = file.parentFile ?: return
-        execute("Extracted") { Files.unzip(file, target) }
-    }
-
     fun restore(entry: TrashEntry) = execute("Restored") { Trash.restore(entry) }
 
     fun purge(list: List<TrashEntry>) = execute("Permanently deleted") { Trash.remove(list) }
@@ -384,6 +398,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             monet = store.getBoolean("monet", base.monet),
             accent = store.getInt("accent", base.accent),
             liquidGlass = store.getBoolean("liquidGlass", base.liquidGlass),
+            icons3d = store.getBoolean("icons3d", base.icons3d),
             startPage = store.getInt("startPage", base.startPage),
             grid = store.getBoolean("grid", base.grid),
             thumbnails = store.getBoolean("thumbnails", base.thumbnails),
@@ -402,6 +417,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean("monet", value.monet)
             .putInt("accent", value.accent)
             .putBoolean("liquidGlass", value.liquidGlass)
+            .putBoolean("icons3d", value.icons3d)
             .putInt("startPage", value.startPage)
             .putBoolean("grid", value.grid)
             .putBoolean("thumbnails", value.thumbnails)

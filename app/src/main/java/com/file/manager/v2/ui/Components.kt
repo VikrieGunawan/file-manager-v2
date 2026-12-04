@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
 import java.io.File
@@ -352,8 +353,8 @@ fun FileActions(
             }
         }
         SheetAction("Compress to ZIP") { act { viewModel.zip(files) } }
-        if (single != null && single.extension.equals("zip", ignoreCase = true)) {
-            SheetAction("Extract here") { act { viewModel.unzip(single) } }
+        if (single != null && Archives.browsable(single)) {
+            SheetAction("Extract") { act { viewModel.openArchive(single) } }
         }
         SheetAction("Delete") { act { viewModel.requestDelete(files) } }
     }

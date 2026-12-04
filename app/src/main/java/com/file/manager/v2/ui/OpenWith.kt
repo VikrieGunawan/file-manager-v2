@@ -1,13 +1,19 @@
 package com.file.manager.v2.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,22 +27,33 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.OpenRequest
+import com.file.manager.v2.R
+import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Files
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRow
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
 private data class AppTarget(val label: String, val component: ComponentName, val icon: ImageBitmap)
@@ -76,13 +93,50 @@ private fun queryApps(context: Context, file: File, mime: String): List<AppTarge
 }
 
 @Composable
+private fun RowScope.QuickAction(art: Int, label: String, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.weight(1f),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick
+    ) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            IconBadge(art, 30.dp)
+            Text(label, Modifier.padding(top = 6.dp), fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun AppRow(app: AppTarget, selected: Boolean, onClick: () -> Unit) {
+    val highlight = if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent
+    Row(
+        Modifier.fillMaxWidth().background(highlight).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(app.icon, null, Modifier.size(42.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(app.label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                app.component.packageName,
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Checkbox(state = if (selected) ToggleableState.On else ToggleableState.Off, onClick = onClick)
+    }
+}
+
+@Composable
 fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
     val context = LocalContext.current
     val request = viewModel.openRequest
     var shown by remember { mutableStateOf<OpenRequest?>(null) }
     var type by remember { mutableIntStateOf(0) }
-    var remembered by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<AppTarget>?>(null) }
+    var chosen by remember { mutableStateOf<ComponentName?>(null) }
     val dismiss = { viewModel.openRequest = null }
 
     LaunchedEffect(request) {
@@ -97,7 +151,6 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
             viewModel.setDefaultApp(request.file.extension, null)
         }
         type = 0
-        remembered = false
         apps = null
         shown = request
     }
@@ -107,9 +160,21 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
     LaunchedEffect(shown, type) {
         val target = shown?.file ?: return@LaunchedEffect
         apps = null
+        chosen = null
         apps = withContext(Dispatchers.IO) {
             runCatching { queryApps(context, target, mimeFor(target, type)) }.getOrDefault(emptyList())
         }
+    }
+
+    fun open(target: File, keep: Boolean) {
+        val component = chosen ?: return
+        val mime = mimeFor(target, type)
+        if (!launchApp(context, target, mime, component)) {
+            viewModel.message = "Cannot open this file"
+            return
+        }
+        if (keep) viewModel.setDefaultApp(target.extension, "${component.flattenToString()}|$mime")
+        dismiss()
     }
 
     WindowBottomSheet(
@@ -118,76 +183,78 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
         onDismissRequest = { dismiss() }
     ) {
         if (file == null) return@WindowBottomSheet
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                BasicComponent(
-                    title = file.name,
-                    summary = "${Files.formatSize(file.length())}  |  ${Files.mimeType(file)}",
-                    startAction = {
-                        Box(Modifier.padding(end = 4.dp)) {
-                            FileVisual(Files.item(file), viewModel.preferences.thumbnails, 52.dp)
-                        }
+        Column(Modifier.heightIn(max = 600.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FileVisual(Files.item(file), viewModel.preferences.thumbnails, 60.dp)
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Text(file.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${file.extension.uppercase().ifEmpty { "FILE" }}  |  ${Files.formatSize(file.length())}",
+                            Modifier.padding(top = 4.dp),
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                        Text(
+                            Files.formatDate(file.lastModified()),
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
                     }
-                )
-            }
-            TabRow(tabs = types, selectedTabIndex = type, onTabSelected = { type = it })
-            SmallTitle("Apps")
-            val found = apps
-            if (found.isNullOrEmpty()) {
-                EmptyState(found == null, "No apps found. Try another type.")
-            } else {
-                found.chunked(4).forEach { row ->
-                    TileRow(
-                        row.map { app ->
-                            Tile(
-                                title = app.label,
-                                summary = "Open",
-                                visual = { Image(app.icon, null, Modifier.size(46.dp)) },
-                                onClick = {
-                                    val mime = mimeFor(file, type)
-                                    if (launchApp(context, file, mime, app.component)) {
-                                        if (remembered) {
-                                            viewModel.setDefaultApp(
-                                                file.extension,
-                                                "${app.component.flattenToString()}|$mime"
-                                            )
-                                        }
-                                        dismiss()
-                                    } else {
-                                        viewModel.message = "Cannot open this file"
-                                    }
-                                }
-                            )
-                        },
-                        columns = 4
-                    )
                 }
             }
-            Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                if (file.extension.isNotEmpty()) {
-                    SwitchPreference(
-                        checked = remembered,
-                        onCheckedChange = { remembered = it },
-                        title = "Always use for .${file.extension.lowercase()}"
-                    )
-                }
-                if (file.length() <= 256 * 1024) {
-                    SheetAction("Built-in text editor") {
-                        dismiss()
-                        edit(file)
-                    }
-                }
-                if (file.extension.equals("zip", ignoreCase = true)) {
-                    SheetAction("Extract here") {
-                        dismiss()
-                        viewModel.unzip(file)
-                    }
-                }
-                SheetAction("Share") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickAction(R.drawable.ic3d_move, "Share") {
                     dismiss()
                     runCatching { Files.share(context, listOf(file)) }
                         .onFailure { viewModel.message = "Cannot share this file" }
                 }
+                QuickAction(R.drawable.ic3d_copy, "Copy path") {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Path", file.absolutePath))
+                    viewModel.message = "Path copied"
+                    dismiss()
+                }
+                if (file.length() <= 256 * 1024) {
+                    QuickAction(R.drawable.ic3d_text, "Edit text") {
+                        dismiss()
+                        edit(file)
+                    }
+                }
+                if (Archives.browsable(file)) {
+                    QuickAction(R.drawable.ic3d_archive, "Extract") {
+                        dismiss()
+                        viewModel.openArchive(file)
+                    }
+                }
+            }
+            TabRowWithContour(tabs = types, selectedTabIndex = type, onTabSelected = { type = it })
+            Card(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                val found = apps
+                if (found.isNullOrEmpty()) {
+                    EmptyState(found == null, "No apps found. Try another type.")
+                } else {
+                    Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                        found.forEach { app ->
+                            AppRow(app, app.component == chosen) { chosen = app.component }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(
+                    text = "Just once",
+                    onClick = { open(file, false) },
+                    enabled = chosen != null,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    text = if (file.extension.isEmpty()) "Always" else "Always for .${file.extension.lowercase()}",
+                    onClick = { open(file, true) },
+                    enabled = chosen != null && file.extension.isNotEmpty(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

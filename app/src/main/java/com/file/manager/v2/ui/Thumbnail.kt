@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -104,7 +103,7 @@ fun categoryArt(category: Category?): Int = when (category) {
 
 @Composable
 fun IconBadge(art: Int, size: Dp = 44.dp) {
-    Image(painterResource(art), null, Modifier.size(size))
+    AppIcon(art, Modifier.size(size))
 }
 
 private data class FileStyle(val art: Int, val color: Color)
@@ -120,7 +119,7 @@ private fun fileStyle(extension: String): FileStyle? = when (extension) {
     "epub" -> FileStyle(R.drawable.ic3d_ebook, Color(0xFFB7791F))
     "json", "xml", "html", "css", "js", "kt", "java", "py", "sh", "yml" ->
         FileStyle(R.drawable.ic3d_code, Color(0xFF334155))
-    "zip", "rar", "7z", "tar", "gz", "xz" -> FileStyle(R.drawable.ic3d_archive, Color(0xFFC2660C))
+    "zip", "zipx", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst", "iso", "cab" -> FileStyle(R.drawable.ic3d_archive, Color(0xFFC2660C))
     "apk", "apks", "xapk" -> FileStyle(R.drawable.ic3d_app, Color(0xFF15803D))
     else -> null
 }
@@ -154,7 +153,7 @@ private fun TypedIcon(file: File, size: Dp) {
 
 @Composable
 fun HeaderIcon(art: Int, description: String, enabled: Boolean = true) {
-    Image(painterResource(art), description, Modifier.size(26.dp).alpha(if (enabled) 1f else 0.35f))
+    AppIcon(art, Modifier.size(26.dp).alpha(if (enabled) 1f else 0.35f), description)
 }
 
 @Composable

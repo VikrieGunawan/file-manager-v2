@@ -8,7 +8,7 @@ android {
     namespace = "com.file.manager.v2"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 0
+            minorApiLevel = 2
         }
     }
 
@@ -16,7 +16,7 @@ android {
         applicationId = "com.file.manager.v2"
         minSdk = 28
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = "1.0.0-beta"
     }
 
@@ -61,6 +61,7 @@ dependencies {
     implementation("io.github.kyant0:backdrop:2.0.1")
     implementation("io.github.kyant0:shapes:1.2.1")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation("me.zhanghai.android.libarchive:library:1.1.7")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core:1.17.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0")

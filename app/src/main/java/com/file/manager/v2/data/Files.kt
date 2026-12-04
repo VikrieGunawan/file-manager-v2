@@ -13,7 +13,6 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 enum class SortMode(val label: String) {
@@ -40,7 +39,7 @@ enum class Category(val label: String, val extensions: Set<String>) {
     Audio("Audio", setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus", "amr")),
     Documents("Documents", setOf("pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "md", "epub", "xlc", "xlsm", "odt", "ods", "odp", "rtf")),
     Apps("APKs", setOf("apk", "apks", "xapk")),
-    Archives("Archives", setOf("zip", "rar", "7z", "tar", "gz", "xz"));
+    Archives("Archives", setOf("zip", "zipx", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst", "iso", "cab"));
 
     companion object {
         fun of(file: File): Category? {
@@ -231,32 +230,6 @@ object Files {
             }
         } catch (error: Exception) {
             target.delete()
-            throw error
-        }
-    }
-
-    fun unzip(archive: File, destination: File) {
-        val target = unique(destination, archive.nameWithoutExtension.ifEmpty { "Extracted" })
-        if (!target.mkdirs()) throw IOException("Cannot create ${target.name}")
-        try {
-            ZipInputStream(archive.inputStream().buffered()).use { input ->
-                var count = 0
-                while (true) {
-                    val entry = input.nextEntry ?: break
-                    val output = File(target, entry.name)
-                    if (!isInside(output, target)) throw IOException("Unsafe archive entry")
-                    if (entry.isDirectory) {
-                        output.mkdirs()
-                    } else {
-                        output.parentFile?.mkdirs()
-                        output.outputStream().use { input.copyTo(it) }
-                    }
-                    count++
-                }
-                if (count == 0) throw IOException("Archive is empty or invalid")
-            }
-        } catch (error: Exception) {
-            target.deleteRecursively()
             throw error
         }
     }

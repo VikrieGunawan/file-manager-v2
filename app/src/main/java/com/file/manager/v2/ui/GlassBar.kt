@@ -3,7 +3,6 @@ package com.file.manager.v2.ui
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,8 +46,9 @@ fun GlassNavigationBar(backdrop: Backdrop, items: List<BarItem>, selecting: Bool
         ) {
             items.forEach { item ->
                 LiquidBottomTab(onClick = item.onClick) {
-                    Image(painterResource(item.art), null, Modifier.size(28.dp))
-                    Text(item.label, fontSize = 11.sp, color = LocalLiquidTabTint.current ?: MiuixTheme.colorScheme.onSurface)
+                    val tint = LocalLiquidTabTint.current ?: MiuixTheme.colorScheme.onSurface
+                    AppIcon(item.art, Modifier.size(28.dp), tint = tint)
+                    Text(item.label, fontSize = 11.sp, color = tint)
                 }
             }
         }
@@ -82,10 +81,10 @@ fun RowScope.ArtNavigationItem(item: BarItem, highlighted: Boolean) {
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Image(
-            painterResource(item.art),
-            null,
-            Modifier
+        AppIcon(
+            item.art,
+            tint = if (item.selected) MiuixTheme.colorScheme.primary else color,
+            modifier = Modifier
                 .padding(top = 6.dp)
                 .size(30.dp)
                 .graphicsLayer {

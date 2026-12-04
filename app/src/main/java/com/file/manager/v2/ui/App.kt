@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data class Editor(val path: String) : Route
+
+    @Serializable
+    data class Extract(val path: String) : Route
 }
 
 val accents = listOf(
@@ -97,25 +101,35 @@ fun App(viewModel: FileViewModel) {
     }
 
     MiuixTheme(controller = controller) {
-        val backStack = rememberNavBackStack<Route>(Route.Main)
-        val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
-        val push: (Route) -> Unit = { if (backStack.lastOrNull() != it) backStack.add(it) }
-        val edit: (File) -> Unit = { push(Route.Editor(it.absolutePath)) }
+        CompositionLocalProvider(LocalIcons3d provides preferences.icons3d) {
+            val backStack = rememberNavBackStack<Route>(Route.Main)
+            val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
+            val push: (Route) -> Unit = { if (backStack.lastOrNull() != it) backStack.add(it) }
+            val edit: (File) -> Unit = { push(Route.Editor(it.absolutePath)) }
 
-        LaunchedEffect(viewModel.requestedPage) {
-            if (viewModel.requestedPage != null) while (backStack.size > 1) backStack.removeLastOrNull()
-        }
+            LaunchedEffect(viewModel.requestedPage) {
+                if (viewModel.requestedPage != null) while (backStack.size > 1) backStack.removeLastOrNull()
+            }
 
-        NavDisplay(backStack = backStack, onBack = back) {
-            entry<Route.Main> { MainScreen(viewModel, active = backStack.size == 1, push = push, edit = edit) }
-            entry<Route.About> { AboutScreen(back) }
-            entry<Route.RecycleBin> { RecycleBinScreen(viewModel, back) }
-            entry<Route.Cleaner> { CleanerScreen(viewModel, back) }
-            entry<Route.Collection> { CollectionScreen(viewModel, it.name, back, edit) }
-            entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
+            LaunchedEffect(viewModel.archiveRequest) {
+                viewModel.archiveRequest?.let {
+                    push(Route.Extract(it.absolutePath))
+                    viewModel.archiveRequest = null
+                }
+            }
+
+            NavDisplay(backStack = backStack, onBack = back) {
+                entry<Route.Main> { MainScreen(viewModel, active = backStack.size == 1, push = push, edit = edit) }
+                entry<Route.About> { AboutScreen(back) }
+                entry<Route.RecycleBin> { RecycleBinScreen(viewModel, back) }
+                entry<Route.Cleaner> { CleanerScreen(viewModel, back) }
+                entry<Route.Collection> { CollectionScreen(viewModel, it.name, back, edit) }
+                entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
+                entry<Route.Extract> { ArchiveScreen(viewModel, File(it.path), back) }
+            }
+            GlobalDialogs(viewModel)
+            OpenWithSheet(viewModel, edit)
         }
-        GlobalDialogs(viewModel)
-        OpenWithSheet(viewModel, edit)
     }
 }
 

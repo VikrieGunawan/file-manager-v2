@@ -78,6 +78,12 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                         onSelectedIndexChange = { viewModel.update { copy(accent = it) } }
                     )
                     SwitchPreference(
+                        checked = preferences.icons3d,
+                        onCheckedChange = { viewModel.update { copy(icons3d = it) } },
+                        title = "3D icons",
+                        summary = "Turn off to use filled Miuix icons"
+                    )
+                    SwitchPreference(
                         checked = preferences.liquidGlass,
                         onCheckedChange = { viewModel.update { copy(liquidGlass = it) } },
                         title = "Liquid glass navigation",
@@ -218,6 +224,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     BasicComponent(title = "Package", summary = BuildConfig.APPLICATION_ID)
                     BasicComponent(title = "Developer", summary = "VikrieGunawan")
                     BasicComponent(title = "Interface", summary = "Built with Miuix")
+                    BasicComponent(title = "Archive engine", summary = "libarchive (BSD) through libarchive-android by Hai Zhang, Apache-2.0")
                     BasicComponent(title = "Icons", summary = "Soft 3D from iconsouk.com by Novissium (novissium.com), CC BY 4.0")
                     BasicComponent(title = "More icons", summary = "Fluent Emoji and Fluent System Icons by Microsoft, MIT")
                 }
