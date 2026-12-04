@@ -1,12 +1,14 @@
 package com.file.manager.v2.ui
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -25,8 +27,11 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
-private fun Leading(art: Int) {
-    Box(Modifier.padding(end = 4.dp)) { IconBadge(art, 36.dp) }
+fun SectionHeader(art: Int, title: String) {
+    Row(Modifier.padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(art, 24.dp)
+        SmallTitle(title, insideMargin = PaddingValues(start = 8.dp, top = 8.dp, end = 28.dp, bottom = 8.dp))
+    }
 }
 
 @Composable
@@ -45,19 +50,17 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     ArrowPreference(
                         title = "File Manager V2",
                         summary = "Version ${BuildConfig.VERSION_NAME}",
-                        startAction = { Leading(R.drawable.ic3d_folder) },
                         onClick = { push(Route.About) }
                     )
                 }
             }
             item {
-                SmallTitle("Appearance")
+                SectionHeader(R.drawable.ic3d_theme, "Appearance")
                 SectionCard {
                     OverlayDropdownPreference(
                         items = listOf("System", "Light", "Dark"),
                         selectedIndex = preferences.theme,
                         title = "Theme",
-                        startAction = { Leading(R.drawable.ic3d_theme) },
                         onSelectedIndexChange = { viewModel.update { copy(theme = it) } }
                     )
                     SwitchPreference(
@@ -89,7 +92,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                 }
             }
             item {
-                SmallTitle("Browsing")
+                SectionHeader(R.drawable.ic3d_folder_open, "Browsing")
                 SectionCard {
                     OverlayDropdownPreference(
                         items = listOf("List", "Grid"),
@@ -127,7 +130,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                 }
             }
             item {
-                SmallTitle("Safety")
+                SectionHeader(R.drawable.ic3d_lock, "Safety")
                 SectionCard {
                     SwitchPreference(
                         checked = preferences.recycle,
@@ -142,18 +145,26 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     )
                     ArrowPreference(
                         title = "Recycle bin",
-                        startAction = { Leading(R.drawable.ic3d_delete) },
                         onClick = { push(Route.RecycleBin) }
                     )
                 }
             }
             item {
-                SmallTitle("Maintenance")
+                SectionHeader(R.drawable.ic3d_broom, "Tools")
+                SectionCard {
+                    ArrowPreference(
+                        title = "Junk cleaner",
+                        summary = "Remove temporary files, empty folders and APKs",
+                        onClick = { push(Route.Cleaner) }
+                    )
+                }
+            }
+            item {
+                SectionHeader(R.drawable.ic3d_gear, "Maintenance")
                 SectionCard {
                     ArrowPreference(
                         title = "Storage permission",
                         summary = if (viewModel.hasAccess) "Granted" else "Not granted",
-                        startAction = { Leading(R.drawable.ic3d_lock) },
                         onClick = { openPermissionSettings(context) }
                     )
                     ArrowPreference(
@@ -175,12 +186,10 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                     )
                     ArrowPreference(
                         title = "Reset settings",
-                        startAction = { Leading(R.drawable.ic3d_reset) },
                         onClick = { confirmReset = true }
                     )
                     ArrowPreference(
                         title = "About",
-                        startAction = { Leading(R.drawable.ic3d_info) },
                         onClick = { push(Route.About) }
                     )
                 }

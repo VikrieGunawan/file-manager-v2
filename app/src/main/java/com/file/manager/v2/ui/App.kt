@@ -10,14 +10,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove as DriveFileMoveGlyph
-import androidx.compose.material.icons.filled.ContentCopy as ContentCopyGlyph
-import androidx.compose.material.icons.filled.Delete as DeleteGlyph
-import androidx.compose.material.icons.filled.Folder as FolderGlyph
-import androidx.compose.material.icons.filled.Home as HomeGlyph
-import androidx.compose.material.icons.filled.MoreHoriz as MoreHorizGlyph
-import androidx.compose.material.icons.filled.Settings as SettingsGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +28,6 @@ import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -55,6 +46,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object RecycleBin : Route
+
+    @Serializable
+    data object Cleaner : Route
 
     @Serializable
     data class Collection(val name: String) : Route
@@ -116,6 +110,7 @@ fun App(viewModel: FileViewModel) {
             entry<Route.Main> { MainScreen(viewModel, active = backStack.size == 1, push = push, edit = edit) }
             entry<Route.About> { AboutScreen(back) }
             entry<Route.RecycleBin> { RecycleBinScreen(viewModel, back) }
+            entry<Route.Cleaner> { CleanerScreen(viewModel, back) }
             entry<Route.Collection> { CollectionScreen(viewModel, it.name, back, edit) }
             entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
         }
@@ -144,17 +139,17 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
 
     val items = if (selecting) {
         listOf(
-            BarItem(Icons.Filled.ContentCopyGlyph, R.drawable.ic3d_copy, "Copy", false) { viewModel.copy(selected, move = false) },
-            BarItem(Icons.AutoMirrored.Filled.DriveFileMoveGlyph, R.drawable.ic3d_move, "Move", false) { viewModel.copy(selected, move = true) },
-            BarItem(Icons.Filled.DeleteGlyph, R.drawable.ic3d_delete, "Delete", false) { viewModel.requestDelete(selected) },
-            BarItem(Icons.Filled.MoreHorizGlyph, R.drawable.ic3d_more, "More", false) { showActions = true }
+            BarItem(R.drawable.ic3d_copy, "Copy", false) { viewModel.copy(selected, move = false) },
+            BarItem(R.drawable.ic3d_move, "Move", false) { viewModel.copy(selected, move = true) },
+            BarItem(R.drawable.ic3d_delete, "Delete", false) { viewModel.requestDelete(selected) },
+            BarItem(R.drawable.ic3d_more, "More", false) { showActions = true }
         )
     } else {
         listOf(
-            Triple(Icons.Filled.HomeGlyph, R.drawable.ic3d_home, "Home"),
-            Triple(Icons.Filled.FolderGlyph, R.drawable.ic3d_folder, "Files"),
-            Triple(Icons.Filled.SettingsGlyph, R.drawable.ic3d_gear, "Settings")
-        ).mapIndexed { index, (icon, art, label) -> BarItem(icon, art, label, pager.targetPage == index) { show(index) } }
+            R.drawable.ic3d_home to "Home",
+            R.drawable.ic3d_folder to "Files",
+            R.drawable.ic3d_gear to "Settings"
+        ).mapIndexed { index, (art, label) -> BarItem(art, label, pager.targetPage == index) { show(index) } }
     }
 
     val surface = MiuixTheme.colorScheme.surface
@@ -169,7 +164,7 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
                 GlassNavigationBar(backdrop, items, selecting) { pager.targetPage }
             } else {
                 NavigationBar {
-                    items.forEach { NavigationBarItem(it.selected, it.onClick, it.icon, it.label) }
+                    items.forEach { ArtNavigationItem(it, highlighted = selecting || it.selected) }
                 }
             }
         }

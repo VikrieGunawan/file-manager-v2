@@ -11,8 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.file.manager.v2.data.Cleaner
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
+import com.file.manager.v2.data.JunkType
 import com.file.manager.v2.data.SortMode
 import com.file.manager.v2.data.StorageIndex
 import com.file.manager.v2.data.Trash
@@ -50,6 +52,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     private var loadJob: Job? = null
     private var searchJob: Job? = null
     private var indexJob: Job? = null
+    private var junkJob: Job? = null
     private var indexedAt = 0L
 
     val volumes = Files.volumes(application)
@@ -93,6 +96,10 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     var indexing by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
+        private set
+    var junk by mutableStateOf<Map<JunkType, List<FileItem>>?>(null)
+        private set
+    var scanning by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
     var requestedPage by mutableStateOf<Int?>(null)
@@ -149,6 +156,32 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         if (!hasAccess) return
         viewModelScope.launch {
             trash = withContext(Dispatchers.IO) { runCatching { Trash.list(volumes) }.getOrDefault(emptyList()) }
+        }
+    }
+
+    fun scanJunk() {
+        if (!hasAccess) return
+        junkJob?.cancel()
+        junkJob = viewModelScope.launch {
+            scanning = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching { Cleaner.scan(volumes) { ensureActive() } }
+            }
+            ensureActive()
+            result.onFailure { message = it.message }
+            junk = result.getOrDefault(emptyMap())
+            scanning = false
+        }
+    }
+
+    fun clean(types: Set<JunkType>) {
+        val found = junk ?: return
+        val recycle = preferences.recycle
+        execute(if (recycle) "Moved to recycle bin" else "Cleaned") {
+            val files = types.flatMap { type ->
+                found[type].orEmpty().map { it.file }.filter { Cleaner.matches(type, it, volumes) }
+            }
+            if (recycle) Trash.move(files, volumes) else Files.delete(files)
         }
     }
 
