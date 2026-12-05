@@ -2,7 +2,9 @@ package com.file.manager.v2.ui.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -127,11 +130,15 @@ fun LiquidBottomTabs(
                 }
             )
         }
+        // Efek warna: splash aksen saat pil berpindah tempat.
+        val colorSplash = remember { Animatable(0f) }
         LaunchedEffect(dampedDragAnimation) {
             snapshotFlow { selectedTabIndex() }
                 .drop(1)
                 .collectLatest { index ->
                     dampedDragAnimation.animateToValue(index.toFloat())
+                    colorSplash.snapTo(1f)
+                    colorSplash.animateTo(0f, tween(700, easing = FastOutSlowInEasing))
                 }
         }
 
@@ -255,6 +262,20 @@ fun LiquidBottomTabs(
                             alpha = 1f - progress
                         )
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                        // Efek warna: tint aksen memuncak saat pil berpindah tempat
+                        // atau saat di-drag, lalu meredup ke tint diam.
+                        val moving = abs(dampedDragAnimation.velocity).fastCoerceIn(0f, 1f)
+                        val strength = (if (isLightTheme) 0.12f else 0.16f) +
+                            colorSplash.value * 0.4f + moving * 0.24f
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    accentColor.copy(alpha = strength.coerceAtMost(0.8f)),
+                                    accentColor.copy(alpha = strength * 0.6f)
+                                )
+                            ),
+                            cornerRadius = CornerRadius(size.height / 2f)
+                        )
                     }
                 )
                 .height(56f.dp)

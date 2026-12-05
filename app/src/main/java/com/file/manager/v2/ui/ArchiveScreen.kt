@@ -130,7 +130,7 @@ private fun Status(viewModel: FileViewModel, session: ArchiveSession, target: Fi
 }
 
 @Composable
-fun ArchiveScreen(viewModel: FileViewModel, target: File, onBack: () -> Unit) {
+fun ArchiveScreen(viewModel: FileViewModel, target: File, extract: Boolean, onBack: () -> Unit) {
     val session = viewModel.archive
     val scrollBehavior = MiuixScrollBehavior()
     var folder by remember(target) { mutableStateOf("") }
@@ -140,6 +140,9 @@ fun ArchiveScreen(viewModel: FileViewModel, target: File, onBack: () -> Unit) {
     var conflict by remember { mutableStateOf(Conflict.Rename) }
     var removeArchive by remember { mutableStateOf(false) }
     var reveal by remember { mutableStateOf(false) }
+    // Menekan arsip = masuk isi (browse); Extract dari popup menempatkan
+    // layar ini langsung pada mode ekstraksi.
+    var extractMode by remember(target) { mutableStateOf(extract) }
 
     LaunchedEffect(target, viewModel.hasAccess) {
         if (viewModel.hasAccess) session.open(target)
@@ -182,9 +185,20 @@ fun ArchiveScreen(viewModel: FileViewModel, target: File, onBack: () -> Unit) {
     BackHandler(enabled = folder.isNotEmpty()) { folder = folder.substringBeforeLast('/', "") }
 
     Scaffold(
-        topBar = { BackBar("Extract", scrollBehavior, onBack, target.name) },
+        topBar = {
+            BackBar(
+                title = target.name,
+                subtitle = if (extractMode) "Extract" else folder.ifEmpty { "Contents" },
+                scrollBehavior = scrollBehavior,
+                onBack = onBack
+            ) {
+                if (info != null && !running && !extractMode) {
+                    IconButton(onClick = { extractMode = true }) { HeaderIcon(R.drawable.ic3d_archive, "Extract") }
+                }
+            }
+        },
         bottomBar = {
-            if (info != null && !running) {
+            if (info != null && !running && extractMode) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -244,30 +258,6 @@ fun ArchiveScreen(viewModel: FileViewModel, target: File, onBack: () -> Unit) {
             }
             if (info != null) {
                 item {
-                    SectionHeader(R.drawable.ic3d_folder_open, "Destination")
-                    SectionCard {
-                        OverlayDropdownPreference(
-                            items = listOf("New folder", "Same folder", "Download folder"),
-                            selectedIndex = place,
-                            title = "Extract to",
-                            summary = if (place == 0) Archives.baseName(target) else null,
-                            onSelectedIndexChange = { place = it }
-                        )
-                        OverlayDropdownPreference(
-                            items = Conflict.entries.map { it.label },
-                            selectedIndex = conflict.ordinal,
-                            title = "If a file exists",
-                            onSelectedIndexChange = { conflict = Conflict.entries[it] }
-                        )
-                        SwitchPreference(
-                            checked = removeArchive,
-                            onCheckedChange = { removeArchive = it },
-                            title = "Delete archive afterwards",
-                            summary = "Only after everything is extracted"
-                        )
-                    }
-                }
-                item {
                     SectionHeader(R.drawable.ic3d_list, "Contents")
                     TextField(
                         value = query,
@@ -325,6 +315,32 @@ fun ArchiveScreen(viewModel: FileViewModel, target: File, onBack: () -> Unit) {
                             }
                         }
                     )
+                }
+                if (extractMode) {
+                    item {
+                        SectionHeader(R.drawable.ic3d_folder_open, "Destination")
+                        SectionCard {
+                            OverlayDropdownPreference(
+                                items = listOf("New folder", "Same folder", "Download folder"),
+                                selectedIndex = place,
+                                title = "Extract to",
+                                summary = if (place == 0) Archives.baseName(target) else null,
+                                onSelectedIndexChange = { place = it }
+                            )
+                            OverlayDropdownPreference(
+                                items = Conflict.entries.map { it.label },
+                                selectedIndex = conflict.ordinal,
+                                title = "If a file exists",
+                                onSelectedIndexChange = { conflict = Conflict.entries[it] }
+                            )
+                            SwitchPreference(
+                                checked = removeArchive,
+                                onCheckedChange = { removeArchive = it },
+                                title = "Delete archive afterwards",
+                                summary = "Only after everything is extracted"
+                            )
+                        }
+                    }
                 }
             }
         }

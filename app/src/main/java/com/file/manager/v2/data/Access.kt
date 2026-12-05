@@ -115,7 +115,9 @@ object Access {
 
     fun stat(file: File): Entry? {
         guarded(file)
-        val line = run("stat -Lc '%F|%s|%Y|%n' -- ${quote(file.absolutePath)}")
+        val path = quote(file.absolutePath)
+        // stat -L gagal pada symlink rusak; fallback tanpa dereference.
+        val line = run("stat -Lc '%F|%s|%Y|%n' -- $path 2>/dev/null || stat -c '%F|%s|%Y|%n' -- $path")
             .toString(Charsets.UTF_8)
             .lineSequence()
             .firstOrNull()
@@ -124,8 +126,12 @@ object Access {
 
     fun list(directory: File): List<Entry> {
         guarded(directory)
+        // Skrip per-entry: satu entry gagal (mis. symlink rusak) hanya dilewati,
+        // seluruh daftar tetap terbaca dan find selalu berakhir sukses.
         return run(
-            "find ${quote(directory.absolutePath)} -mindepth 1 -maxdepth 1 -exec stat -Lc '%F|%s|%Y|%n' -- {} +"
+            "find ${quote(directory.absolutePath)} -mindepth 1 -maxdepth 1 -exec sh -c " +
+                "'for f in \"\$@\"; do stat -Lc \"%F|%s|%Y|%n\" -- \"\$f\" 2>/dev/null || " +
+                "stat -c \"%F|%s|%Y|%n\" -- \"\$f\" 2>/dev/null || true; done' sh {} +"
         ).toString(Charsets.UTF_8).lineSequence()
             .mapNotNull(::parseEntry)
             .filter { it.name != "." && it.name != ".." }

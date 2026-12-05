@@ -99,7 +99,8 @@ object Files {
     fun item(file: File): FileItem {
         val isDirectory = file.isDirectory
         if (!file.canRead() && Access.supports(file)) {
-            Access.stat(file)?.let { entry ->
+            // Stat per file tidak boleh meruntuhkan seluruh daftar (mis. symlink rusak).
+            runCatching { Access.stat(file) }.getOrNull()?.let { entry ->
                 return FileItem(
                     file = file,
                     name = entry.name,
@@ -122,7 +123,11 @@ object Files {
 
     fun list(directory: File, showHidden: Boolean): List<FileItem> {
         val children = directory.listFiles()
-        if (children != null && !(Access.isRestrictedArea(directory) && Access.supports(directory))) {
+        val restricted = Access.isRestrictedArea(directory) && Access.supports(directory)
+        // Di luar /storage (mis. /, /data, /system) java.io hanya melihat sebagian;
+        // dengan root selalu pakai listing penuh lewat shell.
+        val system = !directory.absolutePath.startsWith("/storage/") && Access.rootAvailable
+        if (children != null && !restricted && !system) {
             return children.filter { showHidden || !it.name.startsWith(".") }.map(::item)
         }
         if (Access.supports(directory)) {

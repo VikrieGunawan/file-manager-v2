@@ -252,7 +252,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
                 if (Archives.browsable(file)) {
                     QuickAction(R.drawable.ic3d_archive, "Extract") {
                         dismiss()
-                        viewModel.openArchive(file)
+                        viewModel.openArchive(file, extract = true)
                     }
                 }
             }

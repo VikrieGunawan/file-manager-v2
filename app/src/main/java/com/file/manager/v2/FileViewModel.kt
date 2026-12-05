@@ -38,6 +38,8 @@ import rikka.shizuku.Shizuku
 
 class OpenRequest(val file: File, val choose: Boolean)
 
+class ArchiveRequest(val file: File, val extract: Boolean)
+
 data class Clipboard(val files: List<File>, val move: Boolean)
 
 data class Preferences(
@@ -289,7 +291,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     var openRequest by mutableStateOf<OpenRequest?>(null)
 
-    var archiveRequest by mutableStateOf<File?>(null)
+    var archiveRequest by mutableStateOf<ArchiveRequest?>(null)
 
     val archive = ArchiveSession(viewModelScope) { text, remove ->
         message = text
@@ -298,12 +300,14 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         if (remove.isNotEmpty()) delete(remove)
     }
 
-    fun openArchive(file: File) {
-        archiveRequest = file
+    fun openArchive(file: File, extract: Boolean = false) {
+        archiveRequest = ArchiveRequest(file, extract)
     }
 
     fun openFile(file: File, choose: Boolean = false) {
-        if (!choose && Archives.supports(file) && defaultApp(file.extension) == null) {
+        // Arsip selalu dibuka isinya langsung; "Open with" tetap tersedia
+        // lewat sheet aksi (choose = true).
+        if (!choose && Archives.supports(file)) {
             openArchive(file)
         } else {
             openRequest = OpenRequest(file, choose)

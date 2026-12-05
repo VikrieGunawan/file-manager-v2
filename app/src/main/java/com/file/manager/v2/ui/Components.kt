@@ -368,7 +368,7 @@ fun FileActions(
         }
         SheetAction("Compress to ZIP") { act { viewModel.zip(files) } }
         if (single != null && Archives.browsable(single)) {
-            SheetAction("Extract") { act { viewModel.openArchive(single) } }
+            SheetAction("Extract") { act { viewModel.openArchive(single, extract = true) } }
         }
         SheetAction("Delete") { act { viewModel.requestDelete(files) } }
     }
