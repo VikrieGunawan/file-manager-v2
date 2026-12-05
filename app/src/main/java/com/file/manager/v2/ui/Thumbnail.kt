@@ -133,8 +133,9 @@ private fun TypedIcon(file: File, size: Dp) {
         return
     }
     val fontSize = with(LocalDensity.current) { (size * 0.2f).toSp() }
-    Box(Modifier.size(size)) {
-        IconBadge(style.art, size)
+    val glyphSize = if (LocalIcons3d.current) size else size * 0.74f
+    Box(Modifier.size(size), contentAlignment = Alignment.TopCenter) {
+        IconBadge(style.art, glyphSize)
         Text(
             extension.uppercase().take(4),
             Modifier

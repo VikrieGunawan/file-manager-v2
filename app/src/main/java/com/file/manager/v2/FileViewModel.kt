@@ -2,13 +2,17 @@ package com.file.manager.v2
 
 import android.Manifest
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.file.manager.v2.data.Archives
@@ -57,7 +61,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     private var junkJob: Job? = null
     private var indexedAt = 0L
 
-    val volumes = Files.volumes(application)
+    var volumes by mutableStateOf(Files.volumes(application))
+        private set
 
     var preferences by mutableStateOf(load())
         private set
@@ -110,7 +115,16 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     fun sorted(list: List<FileItem>) =
         Files.sort(list, preferences.sort, preferences.descending, preferences.foldersFirst)
 
+    fun refreshVolumes() {
+        volumes = Files.volumes(getApplication())
+        if (volumes.none { it.root == root }) {
+            root = volumes.first().root
+            navigate(root)
+        }
+    }
+
     fun refreshAccess() {
+        refreshVolumes()
         hasAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {
@@ -428,5 +442,23 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean("recycle", value.recycle)
             .putBoolean("confirmDelete", value.confirmDelete)
             .apply()
+    }
+
+    private val storageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refreshVolumes()
+    }
+
+    init {
+        val filter = IntentFilter()
+        filter.addAction(Intent.ACTION_MEDIA_MOUNTED)
+        filter.addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+        filter.addAction(Intent.ACTION_MEDIA_REMOVED)
+        filter.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL)
+        filter.addDataScheme("file")
+        ContextCompat.registerReceiver(application, storageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onCleared() {
+        getApplication<Application>().unregisterReceiver(storageReceiver)
     }
 }

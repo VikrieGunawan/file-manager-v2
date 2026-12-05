@@ -156,7 +156,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                 }
             }
             item {
-                SectionHeader(R.drawable.ic3d_broom, "Tools")
+                SectionHeader(R.drawable.ic3d_tools, "Tools")
                 SectionCard {
                     ArrowPreference(
                         title = "Junk cleaner",

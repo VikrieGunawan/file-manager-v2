@@ -249,7 +249,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(
-                    text = if (file.extension.isEmpty()) "Always" else "Always for .${file.extension.lowercase()}",
+                    text = "Always",
                     onClick = { open(file, true) },
                     enabled = chosen != null && file.extension.isNotEmpty(),
                     colors = ButtonDefaults.textButtonColorsPrimary(),

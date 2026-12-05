@@ -16,7 +16,7 @@ android {
         applicationId = "com.file.manager.v2"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = "1.0.0-beta"
     }
 

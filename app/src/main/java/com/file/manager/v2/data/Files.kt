@@ -2,7 +2,9 @@ package com.file.manager.v2.data
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
@@ -31,7 +33,9 @@ data class FileItem(
     val childCount: Int
 )
 
-data class Volume(val label: String, val root: File)
+enum class VolumeKind { Internal, SdCard, Usb }
+
+data class Volume(val label: String, val root: File, val kind: VolumeKind)
 
 enum class Category(val label: String, val extensions: Set<String>) {
     Images("Images", setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")),
@@ -60,12 +64,36 @@ object Files {
 
     fun volumes(context: Context): List<Volume> {
         val primary = Environment.getExternalStorageDirectory()
-        val others = context.getExternalFilesDirs(null)
+        val manager = context.getSystemService(StorageManager::class.java)
+        val mounted = manager.storageVolumes
+            .filter { !it.isPrimary && it.state.startsWith(Environment.MEDIA_MOUNTED) }
+            .mapNotNull { volume ->
+                val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    volume.directory
+                } else {
+                    volume.uuid?.let { File("/storage/$it") }
+                }
+                folder?.let { removable(it, volume.getDescription(context)) }
+            }
+        val scoped = context.getExternalFilesDirs(null)
             .filterNotNull()
             .map { File(it.absolutePath.substringBefore("/Android/")) }
             .filter { it.absolutePath != primary.absolutePath }
-        return listOf(Volume("Internal storage", primary)) +
-            others.map { Volume("SD card (${it.name})", it) }
+            .map { removable(it, manager.getStorageVolume(it)?.getDescription(context).orEmpty()) }
+        return listOf(Volume("Internal storage", primary, VolumeKind.Internal)) +
+            (mounted + scoped).distinctBy { it.root.absolutePath }
+    }
+
+    private fun removable(root: File, description: String): Volume {
+        val usb = listOf("usb", "otg").any { description.contains(it, ignoreCase = true) } ||
+            runCatching {
+                File("/proc/mounts").readLines().any { root.name in it && "public:8," in it }
+            }.getOrDefault(false)
+        return if (usb) {
+            Volume("USB OTG (${root.name})", root, VolumeKind.Usb)
+        } else {
+            Volume("SD card (${root.name})", root, VolumeKind.SdCard)
+        }
     }
 
     fun item(file: File): FileItem {

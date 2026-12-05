@@ -6,6 +6,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article as ArticleGlyph
+import androidx.compose.material.icons.automirrored.rounded.MenuBook as MenuBookGlyph
+import androidx.compose.material.icons.automirrored.rounded.TextSnippet as TextSnippetGlyph
+import androidx.compose.material.icons.rounded.Android as AndroidGlyph
+import androidx.compose.material.icons.rounded.CleaningServices as CleaningServicesGlyph
+import androidx.compose.material.icons.rounded.Description as DescriptionGlyph
+import androidx.compose.material.icons.rounded.FolderZip as FolderZipGlyph
+import androidx.compose.material.icons.rounded.GridOn as GridOnGlyph
+import androidx.compose.material.icons.rounded.Handyman as HandymanGlyph
+import androidx.compose.material.icons.rounded.PhotoCamera as PhotoCameraGlyph
+import androidx.compose.material.icons.rounded.PictureAsPdf as PictureAsPdfGlyph
+import androidx.compose.material.icons.rounded.PieChart as PieChartGlyph
+import androidx.compose.material.icons.rounded.Save as SaveGlyph
+import androidx.compose.material.icons.rounded.SdCard as SdCardGlyph
+import androidx.compose.material.icons.rounded.Slideshow as SlideshowGlyph
+import androidx.compose.material.icons.rounded.StickyNote2 as StickyNote2Glyph
+import androidx.compose.material.icons.rounded.Storage as StorageGlyph
+import androidx.compose.material.icons.rounded.TableChart as TableChartGlyph
+import androidx.compose.material.icons.rounded.Terminal as TerminalGlyph
+import androidx.compose.material.icons.rounded.Usb as UsbGlyph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -25,8 +46,6 @@ import com.file.manager.v2.R
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.BankCards
-import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Delete
@@ -41,7 +60,6 @@ import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.MoveFile
 import top.yukonga.miuix.kmp.icon.extended.Music
-import top.yukonga.miuix.kmp.icon.extended.NotesFill
 import top.yukonga.miuix.kmp.icon.extended.Photos
 import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.icon.extended.Refresh
@@ -50,7 +68,6 @@ import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.extended.TopDownloads
 
 val LocalIcons3d = staticCompositionLocalOf { true }
 
@@ -106,27 +123,33 @@ private fun glyphFor(art: Int): Glyph? = when (art) {
     R.drawable.ic3d_video -> Glyph(MiuixIcons.Play.solid(0), red)
     R.drawable.ic3d_movie -> Glyph(MiuixIcons.Play.solid(0), orange)
     R.drawable.ic3d_audio, R.drawable.ic3d_music -> Glyph(MiuixIcons.Music.solid(0), purple)
-    R.drawable.ic3d_document, R.drawable.ic3d_word -> Glyph(MiuixIcons.NotesFill, blue)
+    R.drawable.ic3d_document -> Glyph(Icons.Rounded.DescriptionGlyph, blue)
+    R.drawable.ic3d_word -> Glyph(Icons.AutoMirrored.Rounded.ArticleGlyph, blue)
     R.drawable.ic3d_file -> Glyph(MiuixIcons.File.solid(0, 1, 3, 4), gray)
-    R.drawable.ic3d_pdf -> Glyph(MiuixIcons.NotesFill, red)
-    R.drawable.ic3d_excel -> Glyph(MiuixIcons.NotesFill, green)
-    R.drawable.ic3d_slides -> Glyph(MiuixIcons.NotesFill, orange)
-    R.drawable.ic3d_sheet -> Glyph(MiuixIcons.NotesFill, teal)
-    R.drawable.ic3d_text, R.drawable.ic3d_code -> Glyph(MiuixIcons.NotesFill, gray)
-    R.drawable.ic3d_markdown -> Glyph(MiuixIcons.NotesFill, purple)
-    R.drawable.ic3d_ebook -> Glyph(MiuixIcons.NotesFill, amber)
-    R.drawable.ic3d_app -> Glyph(MiuixIcons.All, green)
-    R.drawable.ic3d_archive -> Glyph(MiuixIcons.Carrier, orange)
+    R.drawable.ic3d_pdf -> Glyph(Icons.Rounded.PictureAsPdfGlyph, red)
+    R.drawable.ic3d_excel -> Glyph(Icons.Rounded.TableChartGlyph, green)
+    R.drawable.ic3d_slides -> Glyph(Icons.Rounded.SlideshowGlyph, orange)
+    R.drawable.ic3d_sheet -> Glyph(Icons.Rounded.GridOnGlyph, teal)
+    R.drawable.ic3d_text -> Glyph(Icons.AutoMirrored.Rounded.TextSnippetGlyph, gray)
+    R.drawable.ic3d_code -> Glyph(Icons.Rounded.TerminalGlyph, gray)
+    R.drawable.ic3d_markdown -> Glyph(Icons.Rounded.StickyNote2Glyph, purple)
+    R.drawable.ic3d_ebook -> Glyph(Icons.AutoMirrored.Rounded.MenuBookGlyph, amber)
+    R.drawable.ic3d_app -> Glyph(Icons.Rounded.AndroidGlyph, green)
+    R.drawable.ic3d_archive -> Glyph(Icons.Rounded.FolderZipGlyph, orange)
     R.drawable.ic3d_download -> Glyph(MiuixIcons.FileDownloads, blue)
-    R.drawable.ic3d_camera -> Glyph(MiuixIcons.Photos, teal)
+    R.drawable.ic3d_camera -> Glyph(Icons.Rounded.PhotoCameraGlyph, teal)
     R.drawable.ic3d_delete -> Glyph(MiuixIcons.Delete.solid(0, 2, 3), red)
-    R.drawable.ic3d_large -> Glyph(MiuixIcons.TopDownloads, orange)
+    R.drawable.ic3d_large -> Glyph(Icons.Rounded.PieChartGlyph, orange)
     R.drawable.ic3d_star -> Glyph(MiuixIcons.FavoritesFill, red)
     R.drawable.ic3d_theme -> Glyph(MiuixIcons.Theme.solid(0), purple)
-    R.drawable.ic3d_broom -> Glyph(MiuixIcons.Theme.solid(0), teal)
+    R.drawable.ic3d_broom -> Glyph(Icons.Rounded.CleaningServicesGlyph, teal)
+    R.drawable.ic3d_tools -> Glyph(Icons.Rounded.HandymanGlyph, blue)
     R.drawable.ic3d_lock -> Glyph(MiuixIcons.Lock.solid(0, 2), orange)
     R.drawable.ic3d_info -> Glyph(MiuixIcons.Info.solid(0, 2, 3), blue)
-    R.drawable.ic3d_storage -> Glyph(MiuixIcons.BankCards, blue)
+    R.drawable.ic3d_storage -> Glyph(Icons.Rounded.SaveGlyph, blue)
+    R.drawable.ic3d_internal -> Glyph(Icons.Rounded.StorageGlyph, blue)
+    R.drawable.ic3d_usb -> Glyph(Icons.Rounded.UsbGlyph, teal)
+    R.drawable.ic3d_sdcard -> Glyph(Icons.Rounded.SdCardGlyph, amber)
     R.drawable.ic3d_grid -> Glyph(MiuixIcons.All, blue)
     R.drawable.ic3d_list -> Glyph(MiuixIcons.ListView, blue, badge = true)
     R.drawable.ic3d_reset -> Glyph(MiuixIcons.Reset, teal, badge = true)

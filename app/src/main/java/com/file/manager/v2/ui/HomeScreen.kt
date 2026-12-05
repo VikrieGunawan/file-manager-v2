@@ -19,6 +19,7 @@ import com.file.manager.v2.R
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.Files
 import com.file.manager.v2.data.Volume
+import com.file.manager.v2.data.VolumeKind
 import java.io.File
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -168,7 +169,14 @@ private fun StorageCard(volume: Volume, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(R.drawable.ic3d_storage, 48.dp)
+                IconBadge(
+                    when (volume.kind) {
+                        VolumeKind.Internal -> R.drawable.ic3d_internal
+                        VolumeKind.SdCard -> R.drawable.ic3d_sdcard
+                        VolumeKind.Usb -> R.drawable.ic3d_usb
+                    },
+                    48.dp
+                )
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(volume.label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Text(Files.formatSize(used), fontSize = 30.sp, fontWeight = FontWeight.Bold)

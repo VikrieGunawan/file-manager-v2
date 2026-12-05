@@ -41,7 +41,7 @@ object Archives {
     private val single = setOf("gz", "bz2", "xz", "zst", "lz4", "lzma", "z")
     private val containers = setOf(
         "zip", "zipx", "rar", "7z", "tar", "tgz", "tbz", "tbz2", "txz", "tzst",
-        "iso", "cab", "cpio", "ar", "deb", "rpm", "xar", "lha", "lzh"
+        "iso", "cab", "cpio", "ar", "deb", "rpm", "lha", "lzh"
     )
     private val packages = setOf("jar", "aar", "apk", "apks", "xapk", "cbz", "cbr", "cb7")
     private val split = Regex("(?i).+\\.(zip|7z|rar|tar)\\.001")
@@ -239,17 +239,18 @@ object Archives {
     }
 
     private fun supportFormats(archive: Long) {
-        Archive.readSupportFormat7zip(archive)
-        Archive.readSupportFormatAr(archive)
-        Archive.readSupportFormatCab(archive)
-        Archive.readSupportFormatCpio(archive)
-        Archive.readSupportFormatIso9660(archive)
-        Archive.readSupportFormatLha(archive)
-        Archive.readSupportFormatRar(archive)
-        Archive.readSupportFormatRar5(archive)
-        Archive.readSupportFormatTar(archive)
-        Archive.readSupportFormatXar(archive)
-        Archive.readSupportFormatZip(archive)
+        listOf<(Long) -> Unit>(
+            Archive::readSupportFormat7zip,
+            Archive::readSupportFormatAr,
+            Archive::readSupportFormatCab,
+            Archive::readSupportFormatCpio,
+            Archive::readSupportFormatIso9660,
+            Archive::readSupportFormatLha,
+            Archive::readSupportFormatRar,
+            Archive::readSupportFormatRar5,
+            Archive::readSupportFormatTar,
+            Archive::readSupportFormatZip
+        ).forEach { support -> runCatching { support(archive) } }
     }
 
     private fun explain(file: File, password: String, reason: String, encrypted: Boolean): String {
