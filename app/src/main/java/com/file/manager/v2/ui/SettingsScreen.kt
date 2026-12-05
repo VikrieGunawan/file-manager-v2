@@ -1,6 +1,5 @@
 package com.file.manager.v2.ui
 
-import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -157,43 +156,6 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                 }
             }
             item {
-                SectionHeader(R.drawable.ic3d_code, "Advanced access")
-                SectionCard {
-                    val access = viewModel.access
-                    ArrowPreference(
-                        title = "Shizuku",
-                        summary = when {
-                            access.shizukuGranted -> "Connected - Android/data and Android/obb enabled"
-                            access.shizukuRunning -> "Running - tap to grant access"
-                            else -> "Not running - start Shizuku, then tap here"
-                        },
-                        onClick = {
-                            when {
-                                access.shizukuGranted -> viewModel.message = "Shizuku access is already granted"
-                                access.shizukuRunning -> viewModel.requestShizukuPermission()
-                                else -> openShizukuApp(context, viewModel)
-                            }
-                        }
-                    )
-                    ArrowPreference(
-                        title = "Root access",
-                        summary = when {
-                            access.rootChecking -> "Checking..."
-                            access.rootGranted -> "Granted - full file system access"
-                            else -> "Not granted - tap to request"
-                        },
-                        onClick = { viewModel.checkRoot() }
-                    )
-                    SwitchPreference(
-                        checked = preferences.rootFolder && access.rootGranted,
-                        enabled = access.rootGranted,
-                        onCheckedChange = { viewModel.update { copy(rootFolder = it) } },
-                        title = "Root folder",
-                        summary = "Show the root file system (/) on Home"
-                    )
-                }
-            }
-            item {
                 SectionHeader(R.drawable.ic3d_tools, "Tools")
                 SectionCard {
                     ArrowPreference(
@@ -250,15 +212,6 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
     }
 }
 
-private fun openShizukuApp(context: Context, viewModel: FileViewModel) {
-    val intent = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-    if (intent != null) {
-        context.startActivity(intent)
-    } else {
-        viewModel.message = "Install and start Shizuku first"
-    }
-}
-
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -274,7 +227,6 @@ fun AboutScreen(onBack: () -> Unit) {
                     BasicComponent(title = "Archive engine", summary = "libarchive (BSD) through libarchive-android by Hai Zhang, Apache-2.0")
                     BasicComponent(title = "Icons", summary = "Soft 3D from iconsouk.com by Novissium (novissium.com), CC BY 4.0")
                     BasicComponent(title = "More icons", summary = "Fluent Emoji and Fluent System Icons by Microsoft, MIT")
-                    BasicComponent(title = "Privileged access", summary = "Shizuku API by rikka, Apache-2.0")
                 }
             }
         }

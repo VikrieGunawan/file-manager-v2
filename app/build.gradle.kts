@@ -62,8 +62,6 @@ dependencies {
     implementation("io.github.kyant0:shapes:1.2.1")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("me.zhanghai.android.libarchive:library:1.1.7")
-    implementation("dev.rikka.shizuku:api:13.1.0")
-    implementation("dev.rikka.shizuku:provider:13.1.0")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core:1.17.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0")

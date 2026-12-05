@@ -157,10 +157,7 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
 
 @Composable
 private fun StorageCard(volume: Volume, onClick: () -> Unit) {
-    // StatFs("/") hanya menampilkan partisi root yang kecil, jadi kartu Root
-    // tidak menampilkan angka penyimpanan sama sekali.
-    val root = volume.kind == VolumeKind.Root
-    val stats = if (root) null else runCatching { StatFs(volume.root.absolutePath) }.getOrNull()
+    val stats = runCatching { StatFs(volume.root.absolutePath) }.getOrNull()
     val total = stats?.totalBytes ?: 0L
     val free = stats?.availableBytes ?: 0L
     val used = total - free
@@ -177,32 +174,22 @@ private fun StorageCard(volume: Volume, onClick: () -> Unit) {
                         VolumeKind.Internal -> R.drawable.ic3d_internal
                         VolumeKind.SdCard -> R.drawable.ic3d_sdcard
                         VolumeKind.Usb -> R.drawable.ic3d_usb
-                        VolumeKind.Root -> R.drawable.ic3d_storage
                     },
                     48.dp
                 )
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(volume.label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    if (root) {
-                        Text("Full access", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                        Text("System files and folders with root", fontSize = 13.sp)
-                    } else {
-                        Text(Files.formatSize(used), fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                        Text("of ${Files.formatSize(total)} used", fontSize = 13.sp)
-                    }
+                    Text(Files.formatSize(used), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("of ${Files.formatSize(total)} used", fontSize = 13.sp)
                 }
-                if (!root) {
-                    CircularProgressIndicator(progress = fraction, size = 72.dp, strokeWidth = 8.dp)
-                }
+                CircularProgressIndicator(progress = fraction, size = 72.dp, strokeWidth = 8.dp)
             }
-            if (!root) {
-                LinearProgressIndicator(Modifier.padding(top = 16.dp, bottom = 8.dp), progress = fraction)
-                Text(
-                    "${Files.formatSize(free)} free  |  ${(fraction * 100).toInt()}% used",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            }
+            LinearProgressIndicator(Modifier.padding(top = 16.dp, bottom = 8.dp), progress = fraction)
+            Text(
+                "${Files.formatSize(free)} free  |  ${(fraction * 100).toInt()}% used",
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
         }
     }
 }
