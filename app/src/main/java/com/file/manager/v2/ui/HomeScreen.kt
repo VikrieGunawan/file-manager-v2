@@ -174,6 +174,7 @@ private fun StorageCard(volume: Volume, onClick: () -> Unit) {
                         VolumeKind.Internal -> R.drawable.ic3d_internal
                         VolumeKind.SdCard -> R.drawable.ic3d_sdcard
                         VolumeKind.Usb -> R.drawable.ic3d_usb
+                        VolumeKind.Root -> R.drawable.ic3d_storage
                     },
                     48.dp
                 )

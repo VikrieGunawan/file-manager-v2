@@ -33,7 +33,7 @@ data class FileItem(
     val childCount: Int
 )
 
-enum class VolumeKind { Internal, SdCard, Usb }
+enum class VolumeKind { Internal, SdCard, Usb, Root }
 
 data class Volume(val label: String, val root: File, val kind: VolumeKind)
 
@@ -98,6 +98,18 @@ object Files {
 
     fun item(file: File): FileItem {
         val isDirectory = file.isDirectory
+        if (!file.canRead() && Access.supports(file)) {
+            Access.stat(file)?.let { entry ->
+                return FileItem(
+                    file = file,
+                    name = entry.name,
+                    isDirectory = entry.directory,
+                    size = entry.size,
+                    modified = entry.modified,
+                    childCount = if (entry.directory) -1 else 0
+                )
+            }
+        }
         return FileItem(
             file = file,
             name = file.name,
@@ -109,8 +121,26 @@ object Files {
     }
 
     fun list(directory: File, showHidden: Boolean): List<FileItem> {
-        val children = directory.listFiles() ?: throw IOException("Cannot open this folder")
-        return children.filter { showHidden || !it.name.startsWith(".") }.map(::item)
+        val children = directory.listFiles()
+        if (children != null && !(Access.isRestrictedArea(directory) && Access.supports(directory))) {
+            return children.filter { showHidden || !it.name.startsWith(".") }.map(::item)
+        }
+        if (Access.supports(directory)) {
+            return Access.list(directory)
+                .filter { showHidden || !it.name.startsWith(".") }
+                .map { entry ->
+                    FileItem(
+                        file = File(directory, entry.name),
+                        name = entry.name,
+                        isDirectory = entry.directory,
+                        size = entry.size,
+                        modified = entry.modified,
+                        childCount = if (entry.directory) -1 else 0
+                    )
+                }
+        }
+        if (children == null) throw IOException("Cannot open this folder")
+        return emptyList()
     }
 
     fun sort(items: List<FileItem>, mode: SortMode, descending: Boolean, foldersFirst: Boolean): List<FileItem> {
@@ -162,6 +192,7 @@ object Files {
     }
 
     fun checksum(file: File): String {
+        if (!file.canRead() && Access.supports(file)) return Access.checksum(file)
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(65536)
@@ -174,7 +205,70 @@ object Files {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    private val textExtensions = setOf(
+        "txt", "text", "md", "markdown", "mdown", "mkd", "log", "sh", "bash", "zsh", "ksh", "fish",
+        "kt", "kts", "java", "js", "jsx", "tsx", "json", "json5", "geojson", "xml", "html", "htm",
+        "xhtml", "css", "scss", "less", "py", "pyw", "rb", "go", "rs", "c", "h", "cpp", "cc",
+        "cxx", "hpp", "cs", "swift", "m", "mm", "php", "sql", "ini", "cfg", "conf", "config",
+        "properties", "prop", "env", "yml", "yaml", "toml", "gradle", "groovy", "bat", "cmd",
+        "ps1", "psm1", "smali", "csv", "tsv", "svg", "srt", "vtt", "ass", "ssa", "lrc", "nfo",
+        "list", "url", "desktop", "service", "lock", "pro", "aidl", "dtd", "xsl", "xslt",
+        "plist", "htaccess", "gitignore", "gitattributes", "gitmodules", "cnf", "pl", "pm",
+        "lua", "vim", "r", "jl", "dart", "scala", "clj", "edn", "ex", "exs", "erl", "hs", "ml",
+        "fs", "fsx", "vb", "pas", "asm", "s", "ino", "tcl", "awk", "sed", "hcl", "tf", "tfvars",
+        "nix", "reg", "m3u", "m3u8", "pls"
+    )
+
+    private val binaryExtensions = setOf(
+        "apk", "apks", "xapk", "aab", "jar", "dex", "so", "bin", "exe", "dll", "msi", "deb",
+        "rpm", "zip", "zipx", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz",
+        "zst", "tzst", "iso", "cab", "img", "pdf", "doc", "docx", "dot", "xls", "xlsx", "xlsm",
+        "xlc", "odt", "ods", "odp", "ppt", "pptx", "epub", "mobi", "azw", "azw3", "db",
+        "sqlite", "sqlite3", "keystore", "jks", "p12", "class", "tflite", "woff", "woff2",
+        "ttf", "otf", "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif",
+        "ico", "tif", "tiff", "psd", "mp3", "m4a", "aac", "wav", "ogg", "oga", "flac", "opus",
+        "amr", "wma", "mid", "midi", "mp4", "m4v", "mkv", "webm", "3gp", "3g2", "avi", "mov",
+        "mpg", "mpeg", "m2ts", "wmv", "flv", "vob", "ts"
+    )
+
+    fun isEditableText(file: File): Boolean {
+        if (file.isDirectory || file.length() > 256 * 1024) return false
+        val extension = file.extension.lowercase()
+        if (extension in textExtensions) return true
+        if (extension in binaryExtensions) return false
+        val mime = mimeType(file)
+        if (mime != "*/*") return mime.startsWith("text/")
+        if (!file.canRead() && Access.supports(file)) {
+            // Privileged file: judge by its content.
+            return runCatching {
+                val entry = Access.stat(file)
+                entry != null && entry.size <= 256 * 1024 && !Access.read(file, 8192).contains(0)
+            }.getOrDefault(false)
+        }
+        // Unknown type: editable only when the content looks like plain text.
+        return runCatching {
+            file.inputStream().use { input ->
+                val head = ByteArray(8192)
+                var read = 0
+                while (read < head.size) {
+                    val count = input.read(head, read, head.size - read)
+                    if (count < 0) break
+                    read += count
+                }
+                read == 0 || !head.copyOfRange(0, read).contains(0)
+            }
+        }.getOrDefault(false)
+    }
+
     fun readText(file: File): String {
+        if (!file.canRead() && Access.supports(file)) {
+            val entry = Access.stat(file) ?: throw IOException("File was not found")
+            if (entry.size > 256 * 1024) throw IOException("File is too large to edit")
+            val bytes = Access.read(file, entry.size)
+            if (bytes.contains(0)) throw IOException("This is not a text file")
+            return runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }
+                .getOrElse { throw IOException("This is not a UTF-8 text file") }
+        }
         if (file.length() > 256 * 1024) throw IOException("File is too large to edit")
         val bytes = file.readBytes()
         if (bytes.contains(0)) throw IOException("This is not a text file")
@@ -183,6 +277,11 @@ object Files {
     }
 
     fun writeText(file: File, text: String) {
+        val parent = file.parentFile
+        if (!file.canWrite() && parent != null && !parent.canWrite() && Access.supports(file)) {
+            Access.write(file, text.toByteArray(Charsets.UTF_8))
+            return
+        }
         val temporary = File.createTempFile(".edit", ".tmp", file.parentFile)
         try {
             temporary.writeText(text)
@@ -199,42 +298,62 @@ object Files {
 
     fun create(parent: File, name: String, folder: Boolean) {
         val target = child(parent, name)
-        if (target.exists()) throw IOException("Name already exists")
+        if (taken(target)) throw IOException("Name already exists")
         val created = if (folder) target.mkdir() else target.createNewFile()
-        if (!created) throw IOException("Cannot create $name")
+        if (!created) {
+            if (Access.supports(parent)) {
+                if (folder) Access.mkdir(target) else Access.create(target)
+            } else {
+                throw IOException("Cannot create $name")
+            }
+        }
     }
 
     fun rename(source: File, name: String) {
         if (name == source.name) return
         val target = child(source.parentFile ?: throw IOException("Cannot rename"), name)
-        if (target.exists() && !name.equals(source.name, ignoreCase = true)) {
+        if (taken(target) && !name.equals(source.name, ignoreCase = true)) {
             throw IOException("Name already exists")
         }
-        if (!source.renameTo(target)) throw IOException("Cannot rename ${source.name}")
+        if (!source.renameTo(target)) {
+            if (Access.supports(source)) Access.move(source, target)
+            else throw IOException("Cannot rename ${source.name}")
+        }
     }
 
     fun delete(sources: List<File>) {
         sources.forEach {
-            if (!it.deleteRecursively()) throw IOException("Cannot delete ${it.name}")
+            if (!it.deleteRecursively()) {
+                if (Access.supports(it)) Access.delete(it) else throw IOException("Cannot delete ${it.name}")
+            }
         }
     }
 
     fun transfer(sources: List<File>, destination: File, move: Boolean) {
         sources.forEach { source ->
-            if (!source.exists()) throw IOException("${source.name} no longer exists")
+            if (!existsAnywhere(source)) throw IOException("${source.name} no longer exists")
             if (source.isDirectory && isInside(destination, source)) {
                 throw IOException("Cannot place a folder inside itself")
             }
             if (move && source.parentFile?.canonicalPath == destination.canonicalPath) return@forEach
             val target = unique(destination, source.name)
-            if (move && source.renameTo(target)) return@forEach
+            if (move && (source.renameTo(target) ||
+                    (Access.supports(source) && runCatching { Access.move(source, target) }.isSuccess))
+            ) return@forEach
             try {
                 if (!source.copyRecursively(target)) throw IOException("Cannot copy ${source.name}")
             } catch (error: Exception) {
                 target.deleteRecursively()
-                throw error
+                if (Access.supports(source) || Access.supports(target)) {
+                    Access.copy(source, target)
+                } else {
+                    throw error
+                }
             }
-            if (move && !source.deleteRecursively()) throw IOException("Cannot remove ${source.name}")
+            if (move && !source.deleteRecursively()) {
+                if (Access.supports(source)) Access.delete(source)
+                else throw IOException("Cannot remove ${source.name}")
+            }
         }
     }
 
@@ -262,19 +381,40 @@ object Files {
         }
     }
 
-    fun totalSize(file: File): Long = file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun totalSize(file: File): Long {
+        if (!file.canRead() && Access.supports(file)) return Access.totalSize(file)
+        return file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
 
     fun viewIntent(context: Context, file: File, type: String): Intent =
         Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri(context, file), type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
+    /** Like viewIntent, but unreadable Shizuku/root files are copied to the cache first. */
+    fun openIntent(context: Context, file: File, type: String): Intent =
+        viewIntent(context, readable(context, file), type)
+
+    private fun readable(context: Context, file: File): File {
+        if (file.canRead()) return file
+        if (!Access.supports(file)) return file
+        val entry = Access.stat(file) ?: return file
+        if (entry.size > 256L * 1024 * 1024) throw IOException("File is too large to open here")
+        val directory = File(context.cacheDir, "shared")
+        if (!directory.exists()) directory.mkdirs()
+        val copy = File(directory, file.name)
+        if (Access.rootAvailable) Access.shellCopy(file, copy)
+        else copy.writeBytes(Access.read(file, entry.size))
+        return copy
+    }
+
     fun share(context: Context, files: List<File>) {
-        val uris = ArrayList(files.filter { it.isFile }.map { uri(context, it) })
+        val shareable = files.filter { it.isFile || (!it.canRead() && Access.supports(it)) }
+        val uris = ArrayList(shareable.map { uri(context, readable(context, it)) })
         if (uris.isEmpty()) return
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND)
-                .setType(mimeType(files.first { it.isFile }))
+                .setType(mimeType(shareable.first()))
                 .putExtra(Intent.EXTRA_STREAM, uris.first())
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE)
@@ -314,20 +454,34 @@ object Files {
     }
 
     fun isInside(file: File, folder: File): Boolean {
-        val path = file.canonicalPath
-        val root = folder.canonicalPath
+        val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+        val root = runCatching { folder.canonicalPath }.getOrDefault(folder.absolutePath)
         return path == root || path.startsWith(root + File.separator)
     }
 
     fun unique(parent: File, name: String): File {
         var target = File(parent, name)
-        if (!target.exists()) return target
+        if (!taken(target)) return target
         val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
         var index = 1
-        while (target.exists()) {
+        while (taken(target)) {
             target = File(parent, "${name.substring(0, dot)} ($index)${name.substring(dot)}")
             index++
         }
         return target
+    }
+
+    private fun taken(target: File): Boolean {
+        if (target.exists()) return true
+        val parent = target.parentFile ?: return false
+        if (parent.canRead()) return false
+        return Access.supports(target) && runCatching { Access.stat(target) != null }.getOrDefault(false)
+    }
+
+    private fun existsAnywhere(file: File): Boolean {
+        if (file.exists()) return true
+        val parent = file.parentFile ?: return false
+        if (parent.canRead() || !Access.supports(file)) return false
+        return runCatching { Access.stat(file) != null }.getOrDefault(false)
     }
 }

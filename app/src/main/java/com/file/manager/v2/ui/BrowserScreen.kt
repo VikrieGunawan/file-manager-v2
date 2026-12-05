@@ -215,7 +215,8 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                             title = item.name,
                             summary = when {
                                 item.file in viewModel.selection -> "Selected"
-                                item.isDirectory -> "${item.childCount} item(s)"
+                                item.isDirectory ->
+                                    if (item.childCount >= 0) "${item.childCount} item(s)" else "Folder"
                                 else -> Files.formatSize(item.size)
                             },
                             visual = { FileVisual(item, preferences.thumbnails, 72.dp) },

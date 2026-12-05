@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.file.manager.v2.data.Access
 import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Cleaner
 import com.file.manager.v2.data.FileItem
@@ -24,6 +25,8 @@ import com.file.manager.v2.data.SortMode
 import com.file.manager.v2.data.StorageIndex
 import com.file.manager.v2.data.Trash
 import com.file.manager.v2.data.TrashEntry
+import com.file.manager.v2.data.Volume
+import com.file.manager.v2.data.VolumeKind
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
 
 class OpenRequest(val file: File, val choose: Boolean)
 
@@ -50,7 +54,15 @@ data class Preferences(
     val sort: SortMode = SortMode.Name,
     val descending: Boolean = false,
     val recycle: Boolean = true,
-    val confirmDelete: Boolean = true
+    val confirmDelete: Boolean = true,
+    val rootFolder: Boolean = false
+)
+
+data class AccessState(
+    val shizukuRunning: Boolean = false,
+    val shizukuGranted: Boolean = false,
+    val rootChecking: Boolean = false,
+    val rootGranted: Boolean = false
 )
 
 class FileViewModel(application: Application) : AndroidViewModel(application) {
@@ -62,6 +74,13 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     private var indexedAt = 0L
 
     var volumes by mutableStateOf(Files.volumes(application))
+        private set
+
+    /** Volumes without the root file system; the recycle bin and junk cleaner only touch these. */
+    val storages: List<Volume>
+        get() = volumes.filter { it.kind != VolumeKind.Root }
+
+    var access by mutableStateOf(AccessState())
         private set
 
     var preferences by mutableStateOf(load())
@@ -116,7 +135,11 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         Files.sort(list, preferences.sort, preferences.descending, preferences.foldersFirst)
 
     fun refreshVolumes() {
-        volumes = Files.volumes(getApplication())
+        val found = Files.volumes(getApplication()).toMutableList()
+        if (preferences.rootFolder && access.rootGranted) {
+            found.add(Volume("Root file system", File("/"), VolumeKind.Root))
+        }
+        volumes = found
         if (volumes.none { it.root == root }) {
             root = volumes.first().root
             navigate(root)
@@ -171,7 +194,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshTrash() {
         if (!hasAccess) return
         viewModelScope.launch {
-            trash = withContext(Dispatchers.IO) { runCatching { Trash.list(volumes) }.getOrDefault(emptyList()) }
+            trash = withContext(Dispatchers.IO) { runCatching { Trash.list(storages) }.getOrDefault(emptyList()) }
         }
     }
 
@@ -181,7 +204,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         junkJob = viewModelScope.launch {
             scanning = true
             val result = withContext(Dispatchers.IO) {
-                runCatching { Cleaner.scan(volumes) { ensureActive() } }
+                runCatching { Cleaner.scan(storages) { ensureActive() } }
             }
             ensureActive()
             result.onFailure { message = it.message }
@@ -195,14 +218,14 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         val recycle = preferences.recycle
         execute(if (recycle) "Moved to recycle bin" else "Cleaned") {
             val files = types.flatMap { type ->
-                found[type].orEmpty().map { it.file }.filter { Cleaner.matches(type, it, volumes) }
+                found[type].orEmpty().map { it.file }.filter { Cleaner.matches(type, it, storages) }
             }
-            if (recycle) Trash.move(files, volumes) else Files.delete(files)
+            if (recycle) Trash.move(files, storages) else Files.delete(files)
         }
     }
 
     fun openFolder(target: File) {
-        if (hasAccess && !target.isDirectory) {
+        if (hasAccess && !target.isDirectory && !Access.supports(target)) {
             message = "Folder was not found"
             return
         }
@@ -337,9 +360,10 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun delete(files: List<File>) {
-        val recycle = preferences.recycle
+        // Restricted files cannot be moved to the recycle bin, so they are always deleted directly.
+        val recycle = preferences.recycle && files.none { !it.canWrite() && Access.supports(it) }
         execute(if (recycle) "Moved to recycle bin" else "Deleted") {
-            if (recycle) Trash.move(files, volumes) else Files.delete(files)
+            if (recycle) Trash.move(files, storages) else Files.delete(files)
         }
     }
 
@@ -365,6 +389,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         preferences = previous.change()
         save(preferences)
         if (previous.hidden != preferences.hidden) refresh()
+        if (previous.rootFolder != preferences.rootFolder) refreshVolumes()
     }
 
     fun resetPreferences() {
@@ -421,7 +446,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             sort = SortMode.entries.getOrElse(store.getInt("sort", 0)) { base.sort },
             descending = store.getBoolean("descending", base.descending),
             recycle = store.getBoolean("recycle", base.recycle),
-            confirmDelete = store.getBoolean("confirmDelete", base.confirmDelete)
+            confirmDelete = store.getBoolean("confirmDelete", base.confirmDelete),
+            rootFolder = store.getBoolean("rootFolder", base.rootFolder)
         )
     }
 
@@ -441,8 +467,36 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean("descending", value.descending)
             .putBoolean("recycle", value.recycle)
             .putBoolean("confirmDelete", value.confirmDelete)
+            .putBoolean("rootFolder", value.rootFolder)
             .apply()
     }
+
+    fun requestShizukuPermission() {
+        if (!Access.shizukuRunning() || Access.shizukuGranted()) return
+        Access.requestShizuku()
+    }
+
+    fun checkRoot() {
+        if (access.rootChecking) return
+        access = access.copy(rootChecking = true)
+        viewModelScope.launch {
+            val granted = withContext(Dispatchers.IO) { Access.probeRoot() }
+            access = access.copy(rootChecking = false, rootGranted = granted)
+            Access.rootAvailable = granted
+            refreshVolumes()
+        }
+    }
+
+    private fun syncAccess() {
+        val granted = Access.shizukuGranted()
+        access = access.copy(shizukuRunning = Access.shizukuRunning(), shizukuGranted = granted)
+        Access.shizukuAvailable = granted
+        refresh()
+    }
+
+    private val binderListener = Shizuku.OnBinderReceivedListener { syncAccess() }
+    private val binderDeadListener = Shizuku.OnBinderDeadListener { syncAccess() }
+    private val permissionListener = Shizuku.OnRequestPermissionResultListener { _, _ -> syncAccess() }
 
     private val storageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refreshVolumes()
@@ -456,9 +510,18 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         filter.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL)
         filter.addDataScheme("file")
         ContextCompat.registerReceiver(application, storageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        runCatching {
+            Shizuku.addBinderReceivedListenerSticky(binderListener)
+            Shizuku.addBinderDeadListener(binderDeadListener)
+            Shizuku.addRequestPermissionResultListener(permissionListener)
+        }
+        if (preferences.rootFolder) checkRoot()
     }
 
     override fun onCleared() {
         getApplication<Application>().unregisterReceiver(storageReceiver)
+        runCatching { Shizuku.removeBinderReceivedListener(binderListener) }
+        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+        runCatching { Shizuku.removeRequestPermissionResultListener(permissionListener) }
     }
 }

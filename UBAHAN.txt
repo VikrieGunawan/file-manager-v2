@@ -1,0 +1,124 @@
+FILE MANAGER V2 — UPDATE LENGKAP (Poin 1 + 2 + 3)
+Basis: commit GitHub main "be1145f" (2026-12-05)
+Zip ini MENGGABUNGkan semua perubahan (termasuk update Poin 3 sebelumnya),
+jadi zip ini SATU-SATUNYA yang perlu dipakai.
+
+================================================================
+ISI ZIP (file yang berubah/baru, path sesuai struktur proyek)
+================================================================
+BARU:
+  app/src/main/java/com/file/manager/v2/data/Access.kt          (lapisan Shizuku/Root)
+  app/src/main/res/drawable-nodpi/ic_launcher_folder.webp        (foreground launcher 3D)
+
+DIUBAH:
+  app/build.gradle.kts                                          (dependency Shizuku)
+  app/src/main/AndroidManifest.xml                              (permission + provider Shizuku)
+  app/src/main/java/com/file/manager/v2/data/Files.kt           (fallback privileged)
+  app/src/main/java/com/file/manager/v2/FileViewModel.kt        (state akses + volume Root)
+  app/src/main/java/com/file/manager/v2/ui/BrowserScreen.kt     (tampilan "Folder" utk folder privileged)
+  app/src/main/java/com/file/manager/v2/ui/Components.kt       (Edit as text + Share)
+  app/src/main/java/com/file/manager/v2/ui/HomeScreen.kt        (ikon volume Root)
+  app/src/main/java/com/file/manager/v2/ui/OpenWith.kt          (Edit text + buka file privileged)
+  app/src/main/java/com/file/manager/v2/ui/SettingsScreen.kt    (seksi "Advanced access")
+  app/src/main/res/mipmap-anydpi/ic_launcher.xml                 (foreground 3D)
+
+================================================================
+CARA PAKAI DI TERMUX
+================================================================
+  cd <root proyek kalian>
+  unzip -o file-manager-v2-update-full.zip
+  git add -A
+  git commit -m "Add Shizuku and root access, 3D launcher folder and text-only editing"
+  git push
+Push ke main otomatis mem-build APK lewat GitHub Actions (workflow "Build APK").
+
+================================================================
+POIN 1 — SHIZUKU / ROOT
+================================================================
+Perilaku (sesuai spesifikasi):
+- Shizuku  = TERBATAS: hanya bisa mengakses folder Android > data dan obb.
+- Root     = PENUH: Android > data/obb DAN seluruh folder Root (/).
+
+Settings > seksi baru "Advanced access":
+- "Shizuku"    : status Not running / Running / Connected. Tap:
+                 - Shizuku belum jalan -> membuka aplikasi Shizuku.
+                 - Jalan tapi belum diizinkan -> dialog izin Shizuku.
+                 - Sudah connected -> Android/data & obb langsung aktif.
+- "Root access": status Not granted / Granted. Tap untuk memancing
+                 dialog izin Magisk/KernelSU (su). Status tersimpan.
+- "Root folder": saklar On/Off untuk menambahkan volume "Root file system"
+                 (/) ke Home. Jika Root TIDAK diberikan, saklar ini JADI
+                 ABU-ABU (disabled) dan tidak bisa dinyalakan.
+
+Cara pakai pertama kali:
+1. Shizuku: pasang & jalankan Shizuku (via Wireless Debugging atau root),
+   lalu di app: Settings > Advanced access > Shizuku > tap > Izinkan.
+   Setelah itu navigasi ke Internal storage > Android > data / obb.
+2. Root: Settings > Advanced access > Root access > tap > izinkan di
+   Magisk, lalu nyalakan "Root folder" dan buka kartu "Root file system"
+   di Home.
+
+Catatan teknis (data/Access.kt):
+- Perintah dijalankan lewat "su -c" (root) atau proses shell Shizuku
+  (uid shell) — listing folder memakai find + stat, file dioperasi dengan
+  cat/mv/cp/rm/mkdir/touch/dd, semua path dikutip aman ('...') sehingga
+  nama file aneh/spasi tidak merusak perintah.
+- File di area privileged bisa: di-list, dibuka (disalin ke cache dulu,
+  maks 256 MB), di-share, di-edit teks, di-rename, dihapus, disalin/dipindah,
+  dibuat (folder/file baru), dilihat ukurannya & SHA-256.
+- File privileged TIDAK masuk recycle bin (dihapus langsung, karena
+  recycle bin ada di area normal) — aplikasi otomatis melewati recycle
+  bin untuk file tersebut.
+- Belum didukung di area privileged: kompres/ekstrak arsip, pencarian
+  dalam folder, dan pindai kategori Home (area itu memang selalu
+  dilewati, sama seperti sebelumnya).
+
+PENTING - versi dependency Shizuku:
+  Dipakai dev.rikka.shizuku:api:13.1.0 + provider:13.1.0. Shizuku.newProcess
+  (yang dipakai menjalankan perintah sebagai shell) menjadi PRIVATE di
+  versi 13.1.5 (dijadwalkan dihapus di API 14), sedangkan di 13.1.0 masih
+  PUBLIC. Binder Shizuku kompatibel mundur antar versi 13.x, jadi tetap
+  berfungsi dengan aplikasi Shizuku terbaru. JANGAN naikkan ke 13.1.5
+  tanpa mengganti mekanisme eksekusi (harus pindah ke bindUserService/AIDL).
+
+================================================================
+POIN 2 — IKON FOLDER 3D
+================================================================
+Ikon launcher sekarang memakai folder 3D yang SAMA dengan ikon folder
+di dalam aplikasi (drawable-nodpi/ic3d_folder.webp), diskalakan agar
+pas di zona aman adaptive icon (latar biru #3482FF tetap). Monochrome
+(themed icon Android 13+) tetap memakai glyph putih.
+Ikon folder di dalam aplikasi sebelumnya sudah memakai aset 3D yang
+sama, jadi sekarang tampilannya konsisten.
+
+================================================================
+POIN 3 — EDIT TEKS HANYA UNTUK FILE TEKS
+================================================================
+Tombol "Edit text" (sheet Open with) dan "Edit as text" (sheet aksi
+file) sekarang hanya muncul untuk file teks:
+- Ekstensi teks dikenal (txt, sh, md, json, xml, kt, py, yaml, dll) -> bisa.
+- Ekstensi biner dikenal (apk, pdf, docx, jpg, mp3, zip, dll) -> tombol
+  disembunyikan.
+- Ekstensi lain -> cek MIME Android (text/* boleh), lalu cek isi file:
+  jika ada byte NUL berarti biner -> disembunyikan. File di area
+  Shizuku/Root juga dinilai dari isinya.
+Batas 256 KB tetap berlaku.
+
+================================================================
+YANG SUDAH DIVERIFIKASI
+================================================================
+- Logika deteksi area restricted (Android/data|obb di semua volume) +
+  scope Shizuku vs Root: 7 kasus uji lulus.
+- Parsing keluaran stat (tipe|ukuran|waktu|nama): 6 kasus, termasuk nama
+  dengan spasi dan karakter |.
+- Pengutipan shell aman dari injeksi (roundtrip sh -c dengan karakter
+  $, `, ;, ' dan newline): lulus.
+- Pohon keputusan listing (normal / privileged / error / kosong): 7 kasus.
+- Sintaks semua perintah shell yang dibangun (find/stat/cat/mv/rm/dd): valid.
+- API Shizuku yang dipakai (pingBinder, checkSelfPermission, requestPermission,
+  listener binder, newProcess) diverifikasi langsung dari artifact
+  api-13.1.0 di Maven Central; parameter "enabled" SwitchPreference Miuix
+  juga diverifikasi dari source resminya.
+- Kompilasi Kotlin/Android tidak bisa dijalankan di lingkungan pembuatan ini
+  (tidak ada Android SDK) — build berjalan otomatis di GitHub Actions saat
+  push; jika gagal, log error ada di tab Actions.

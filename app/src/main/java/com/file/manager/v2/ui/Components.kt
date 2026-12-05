@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.file.manager.v2.FileViewModel
+import com.file.manager.v2.data.Access
 import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
@@ -48,6 +50,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -164,7 +167,11 @@ fun TileRow(tiles: List<Tile>, columns: Int = 3) {
 }
 
 fun describe(item: FileItem): String {
-    val detail = if (item.isDirectory) "${item.childCount} item(s)" else Files.formatSize(item.size)
+    val detail = when {
+        !item.isDirectory -> Files.formatSize(item.size)
+        item.childCount >= 0 -> "${item.childCount} item(s)"
+        else -> "Folder"
+    }
     return "$detail  |  ${Files.formatDate(item.modified)}"
 }
 
@@ -286,6 +293,7 @@ fun FileActions(
     onEdit: (File) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val single = files.singleOrNull()
     var renaming by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
@@ -324,7 +332,9 @@ fun FileActions(
                         viewModel.openFile(single, choose = true)
                     }
                 }
-                SheetAction("Edit as text") { act { onEdit(single) } }
+                if (Files.isEditableText(single)) {
+                    SheetAction("Edit as text") { act { onEdit(single) } }
+                }
             } else {
                 val favorite = single.absolutePath in viewModel.favorites
                 SheetAction(if (favorite) "Remove from favorites" else "Add to favorites") {
@@ -344,11 +354,15 @@ fun FileActions(
         SheetAction("Copy") { act { viewModel.copy(files, move = false) } }
         SheetAction("Move") { act { viewModel.copy(files, move = true) } }
         SheetAction("Duplicate") { act { viewModel.duplicate(files) } }
-        if (files.any { it.isFile }) {
+        if (files.any { it.isFile || (!it.canRead() && Access.supports(it)) }) {
             SheetAction("Share") {
                 act {
-                    runCatching { Files.share(context, files) }
-                        .onFailure { viewModel.message = "Cannot share these files" }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching { Files.share(context, files) }
+                                .onFailure { viewModel.message = "Cannot share these files" }
+                        }
+                    }
                 }
             }
         }
