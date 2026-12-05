@@ -1,0 +1,1 @@
+-keep class com.file.manager.v2.access.** { *; }

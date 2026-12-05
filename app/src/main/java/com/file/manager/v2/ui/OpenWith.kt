@@ -25,7 +25,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,10 +43,12 @@ import androidx.compose.ui.unit.sp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.OpenRequest
 import com.file.manager.v2.R
+import com.file.manager.v2.access.Access
 import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Files
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -138,13 +142,15 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
     var apps by remember { mutableStateOf<List<AppTarget>?>(null) }
     var chosen by remember { mutableStateOf<ComponentName?>(null) }
     val dismiss = { viewModel.openRequest = null }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(request) {
         if (request == null) return@LaunchedEffect
         val saved = viewModel.defaultApp(request.file.extension)
         if (!request.choose && saved != null) {
             val component = ComponentName.unflattenFromString(saved.substringBefore('|'))
-            if (component != null && launchApp(context, request.file, saved.substringAfter('|'), component)) {
+            val ready = viewModel.prepare(request.file)
+            if (component != null && ready != null && launchApp(context, ready, saved.substringAfter('|'), component)) {
                 viewModel.openRequest = null
                 return@LaunchedEffect
             }
@@ -156,6 +162,11 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
     }
 
     val file = shown?.file
+    val editable by produceState(false, shown) {
+        value = false
+        val target = shown?.file ?: return@produceState
+        value = withContext(Dispatchers.IO) { Files.editable(target) }
+    }
 
     LaunchedEffect(shown, type) {
         val target = shown?.file ?: return@LaunchedEffect
@@ -169,12 +180,15 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
     fun open(target: File, keep: Boolean) {
         val component = chosen ?: return
         val mime = mimeFor(target, type)
-        if (!launchApp(context, target, mime, component)) {
-            viewModel.message = "Cannot open this file"
-            return
-        }
-        if (keep) viewModel.setDefaultApp(target.extension, "${component.flattenToString()}|$mime")
         dismiss()
+        scope.launch {
+            val ready = viewModel.prepare(target) ?: return@launch
+            if (!launchApp(context, ready, mime, component)) {
+                viewModel.message = "Cannot open this file"
+            } else if (keep) {
+                viewModel.setDefaultApp(target.extension, "${component.flattenToString()}|$mime")
+            }
+        }
     }
 
     WindowBottomSheet(
@@ -183,20 +197,21 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
         onDismissRequest = { dismiss() }
     ) {
         if (file == null) return@WindowBottomSheet
+        val details = remember(file) { Files.item(file) }
         Column(Modifier.heightIn(max = 600.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FileVisual(Files.item(file), viewModel.preferences.thumbnails, 60.dp)
+                    FileVisual(details, viewModel.preferences.thumbnails, 60.dp)
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Text(file.name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${file.extension.uppercase().ifEmpty { "FILE" }}  |  ${Files.formatSize(file.length())}",
+                            "${file.extension.uppercase().ifEmpty { "FILE" }}  |  ${Files.formatSize(details.size)}",
                             Modifier.padding(top = 4.dp),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                         Text(
-                            Files.formatDate(file.lastModified()),
+                            Files.formatDate(details.modified),
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
@@ -206,8 +221,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickAction(R.drawable.ic3d_move, "Share") {
                     dismiss()
-                    runCatching { Files.share(context, listOf(file)) }
-                        .onFailure { viewModel.message = "Cannot share this file" }
+                    viewModel.share(context, listOf(file))
                 }
                 QuickAction(R.drawable.ic3d_copy, "Copy path") {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -215,13 +229,13 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
                     viewModel.message = "Path copied"
                     dismiss()
                 }
-                if (file.length() <= 256 * 1024) {
+                if (editable) {
                     QuickAction(R.drawable.ic3d_text, "Edit text") {
                         dismiss()
                         edit(file)
                     }
                 }
-                if (Archives.browsable(file)) {
+                if (Archives.browsable(file) && !Access.isElevated(file)) {
                     QuickAction(R.drawable.ic3d_archive, "Extract") {
                         dismiss()
                         viewModel.openArchive(file)

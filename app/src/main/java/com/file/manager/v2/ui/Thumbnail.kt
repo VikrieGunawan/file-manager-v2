@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.R
+import com.file.manager.v2.access.Access
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.FileItem
 import java.io.File
@@ -46,6 +47,7 @@ object Thumbnails {
     fun clear() = cache.evictAll()
 
     fun load(context: Context, file: File): Bitmap? {
+        if (Access.isElevated(file)) return null
         val key = "${file.absolutePath}:${file.lastModified()}"
         cache.get(key)?.let { return it }
         val bitmap = runCatching {

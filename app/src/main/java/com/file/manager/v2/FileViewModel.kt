@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.file.manager.v2.access.Access
+import com.file.manager.v2.access.AccessState
 import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Cleaner
 import com.file.manager.v2.data.FileItem
@@ -24,6 +26,8 @@ import com.file.manager.v2.data.SortMode
 import com.file.manager.v2.data.StorageIndex
 import com.file.manager.v2.data.Trash
 import com.file.manager.v2.data.TrashEntry
+import com.file.manager.v2.data.Volume
+import com.file.manager.v2.data.VolumeKind
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,7 +54,8 @@ data class Preferences(
     val sort: SortMode = SortMode.Name,
     val descending: Boolean = false,
     val recycle: Boolean = true,
-    val confirmDelete: Boolean = true
+    val confirmDelete: Boolean = true,
+    val rootFolder: Boolean = false
 )
 
 class FileViewModel(application: Application) : AndroidViewModel(application) {
@@ -62,6 +67,10 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     private var indexedAt = 0L
 
     var volumes by mutableStateOf(Files.volumes(application))
+        private set
+    private val storage: List<Volume>
+        get() = volumes.filter { it.kind != VolumeKind.Root }
+    var access by mutableStateOf(AccessState())
         private set
 
     var preferences by mutableStateOf(load())
@@ -116,14 +125,55 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         Files.sort(list, preferences.sort, preferences.descending, preferences.foldersFirst)
 
     fun refreshVolumes() {
-        volumes = Files.volumes(getApplication())
+        val extra = if (access.root && preferences.rootFolder) listOf(Files.rootVolume) else emptyList()
+        volumes = Files.volumes(getApplication()) + extra
         if (volumes.none { it.root == root }) {
             root = volumes.first().root
             navigate(root)
         }
     }
 
+    fun requestRoot() {
+        Access.connectRoot { granted ->
+            store.edit().putBoolean("useRoot", granted).apply()
+            message = if (granted) "Root access granted" else "Root access was not granted"
+        }
+    }
+
+    fun requestShizuku() {
+        Access.requestShizuku()?.let { message = it }
+    }
+
+    private fun onAccessChanged() {
+        val next = Access.state()
+        if (next == access) return
+        val reload = next.root != access.root || next.shizuku != access.shizuku
+        access = next
+        if (reload) {
+            refreshVolumes()
+            refresh()
+        }
+    }
+
+    suspend fun prepare(file: File): File? {
+        if (!Access.isElevated(file)) return file
+        busy = true
+        val result = withContext(Dispatchers.IO) { runCatching { Files.stage(getApplication(), file) } }
+        busy = false
+        result.onFailure { message = it.message ?: "Cannot open this file" }
+        return result.getOrNull()
+    }
+
+    fun share(context: Context, files: List<File>) {
+        viewModelScope.launch {
+            val ready = files.filter { Access.resolve(it).isFile }.mapNotNull { prepare(it) }
+            runCatching { Files.share(context, ready) }.onFailure { message = "Cannot share these files" }
+        }
+    }
+
     fun refreshAccess() {
+        Access.connectShizuku()
+        onAccessChanged()
         refreshVolumes()
         hasAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
@@ -171,7 +221,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshTrash() {
         if (!hasAccess) return
         viewModelScope.launch {
-            trash = withContext(Dispatchers.IO) { runCatching { Trash.list(volumes) }.getOrDefault(emptyList()) }
+            trash = withContext(Dispatchers.IO) { runCatching { Trash.list(storage) }.getOrDefault(emptyList()) }
         }
     }
 
@@ -181,7 +231,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         junkJob = viewModelScope.launch {
             scanning = true
             val result = withContext(Dispatchers.IO) {
-                runCatching { Cleaner.scan(volumes) { ensureActive() } }
+                runCatching { Cleaner.scan(storage) { ensureActive() } }
             }
             ensureActive()
             result.onFailure { message = it.message }
@@ -193,20 +243,26 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     fun clean(types: Set<JunkType>) {
         val found = junk ?: return
         val recycle = preferences.recycle
+        val targets = storage
         execute(if (recycle) "Moved to recycle bin" else "Cleaned") {
             val files = types.flatMap { type ->
-                found[type].orEmpty().map { it.file }.filter { Cleaner.matches(type, it, volumes) }
+                found[type].orEmpty().map { it.file }.filter { Cleaner.matches(type, it, targets) }
             }
-            if (recycle) Trash.move(files, volumes) else Files.delete(files)
+            if (recycle) Trash.move(files, targets) else Files.delete(files)
         }
     }
 
     fun openFolder(target: File) {
-        if (hasAccess && !target.isDirectory) {
+        if (hasAccess && !Access.resolve(target).isDirectory) {
             message = "Folder was not found"
             return
         }
-        root = volumes.firstOrNull { target.absolutePath.startsWith(it.root.absolutePath) }?.root
+        root = volumes
+            .filter {
+                target.absolutePath == it.root.absolutePath ||
+                    target.absolutePath.startsWith(it.root.absolutePath.trimEnd('/') + "/")
+            }
+            .maxByOrNull { it.root.absolutePath.length }?.root
             ?: volumes.first().root
         navigate(target)
         requestedPage = 1
@@ -280,7 +336,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openFile(file: File, choose: Boolean = false) {
-        if (!choose && Archives.supports(file) && defaultApp(file.extension) == null) {
+        if (!choose && Archives.supports(file) && !Access.isElevated(file) && defaultApp(file.extension) == null) {
             openArchive(file)
         } else {
             openRequest = OpenRequest(file, choose)
@@ -332,14 +388,18 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     fun rename(file: File, name: String) = execute("Renamed") { Files.rename(file, name) }
 
+    fun recycles(files: List<File>): Boolean = preferences.recycle && files.none { Access.isSpecial(it) }
+
     fun requestDelete(files: List<File>) {
-        if (preferences.confirmDelete) pendingDelete = files else delete(files)
+        if (preferences.confirmDelete || files.any { Access.isSpecial(it) }) pendingDelete = files else delete(files)
     }
 
     fun delete(files: List<File>) {
-        val recycle = preferences.recycle
-        execute(if (recycle) "Moved to recycle bin" else "Deleted") {
-            if (recycle) Trash.move(files, volumes) else Files.delete(files)
+        val (direct, binned) = files.partition { !preferences.recycle || Access.isSpecial(it) }
+        val targets = storage
+        execute(if (binned.isEmpty()) "Deleted" else "Moved to recycle bin") {
+            Trash.move(binned, targets)
+            Files.delete(direct)
         }
     }
 
@@ -364,6 +424,10 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         val previous = preferences
         preferences = previous.change()
         save(preferences)
+        if (previous.rootFolder != preferences.rootFolder) {
+            Access.rootBrowsing = preferences.rootFolder
+            refreshVolumes()
+        }
         if (previous.hidden != preferences.hidden) refresh()
     }
 
@@ -421,7 +485,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             sort = SortMode.entries.getOrElse(store.getInt("sort", 0)) { base.sort },
             descending = store.getBoolean("descending", base.descending),
             recycle = store.getBoolean("recycle", base.recycle),
-            confirmDelete = store.getBoolean("confirmDelete", base.confirmDelete)
+            confirmDelete = store.getBoolean("confirmDelete", base.confirmDelete),
+            rootFolder = store.getBoolean("rootFolder", base.rootFolder)
         )
     }
 
@@ -441,6 +506,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean("descending", value.descending)
             .putBoolean("recycle", value.recycle)
             .putBoolean("confirmDelete", value.confirmDelete)
+            .putBoolean("rootFolder", value.rootFolder)
             .apply()
     }
 
@@ -456,6 +522,11 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         filter.addAction(Intent.ACTION_MEDIA_BAD_REMOVAL)
         filter.addDataScheme("file")
         ContextCompat.registerReceiver(application, storageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        viewModelScope.launch(Dispatchers.IO) { Files.clearStaged(application) }
+        Access.rootBrowsing = preferences.rootFolder
+        Access.start(application) { onAccessChanged() }
+        onAccessChanged()
+        if (store.getBoolean("useRoot", false)) Access.connectRoot {}
     }
 
     override fun onCleared() {

@@ -156,6 +156,37 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                 }
             }
             item {
+                SectionHeader(R.drawable.ic3d_internal, "Advanced access")
+                SectionCard {
+                    val access = viewModel.access
+                    ArrowPreference(
+                        title = "Shizuku",
+                        summary = when {
+                            access.shizuku -> "Connected: Android/data and Android/obb"
+                            access.shizukuRunning -> "Tap to grant access"
+                            else -> "Not running"
+                        },
+                        onClick = { viewModel.requestShizuku() }
+                    )
+                    ArrowPreference(
+                        title = "Root",
+                        summary = when {
+                            access.root -> "Granted: full access"
+                            access.rootPending -> "Waiting for permission"
+                            else -> "Tap to request root access"
+                        },
+                        onClick = { viewModel.requestRoot() }
+                    )
+                    SwitchPreference(
+                        checked = access.root && preferences.rootFolder,
+                        onCheckedChange = { viewModel.update { copy(rootFolder = it) } },
+                        title = "Root folder",
+                        summary = if (access.root) "Show / in Home and Files" else "Requires root access",
+                        enabled = access.root
+                    )
+                }
+            }
+            item {
                 SectionHeader(R.drawable.ic3d_tools, "Tools")
                 SectionCard {
                     ArrowPreference(
@@ -224,6 +255,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     BasicComponent(title = "Package", summary = BuildConfig.APPLICATION_ID)
                     BasicComponent(title = "Developer", summary = "VikrieGunawan")
                     BasicComponent(title = "Interface", summary = "Built with Miuix")
+                    BasicComponent(title = "Advanced access", summary = "Shizuku API and libsu, Apache-2.0")
                     BasicComponent(title = "Archive engine", summary = "libarchive (BSD) through libarchive-android by Hai Zhang, Apache-2.0")
                     BasicComponent(title = "Icons", summary = "Soft 3D from iconsouk.com by Novissium (novissium.com), CC BY 4.0")
                     BasicComponent(title = "More icons", summary = "Fluent Emoji and Fluent System Icons by Microsoft, MIT")

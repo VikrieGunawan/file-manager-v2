@@ -6,15 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -25,12 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -68,7 +58,7 @@ sealed interface Route : NavKey {
     data class Editor(val path: String) : Route
 
     @Serializable
-    data class Extract(val path: String, val extract: Boolean = false) : Route
+    data class Extract(val path: String) : Route
 }
 
 val accents = listOf(
@@ -123,7 +113,7 @@ fun App(viewModel: FileViewModel) {
 
             LaunchedEffect(viewModel.archiveRequest) {
                 viewModel.archiveRequest?.let {
-                    push(Route.Extract(it.file.absolutePath, it.extract))
+                    push(Route.Extract(it.absolutePath))
                     viewModel.archiveRequest = null
                 }
             }
@@ -135,7 +125,7 @@ fun App(viewModel: FileViewModel) {
                 entry<Route.Cleaner> { CleanerScreen(viewModel, back) }
                 entry<Route.Collection> { CollectionScreen(viewModel, it.name, back, edit) }
                 entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
-                entry<Route.Extract> { ArchiveScreen(viewModel, File(it.path), it.extract, back) }
+                entry<Route.Extract> { ArchiveScreen(viewModel, File(it.path), back) }
             }
             GlobalDialogs(viewModel)
             OpenWithSheet(viewModel, edit)
@@ -184,26 +174,11 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
 
     Scaffold(
         bottomBar = {
-            val glass = viewModel.preferences.liquidGlass
-            Box(Modifier.fillMaxWidth()) {
-                if (glass) {
-                    GlassNavigationBar(backdrop, items, selecting) { pager.targetPage }
-                } else {
-                    NavigationBar {
-                        items.forEach { ArtNavigationItem(it, highlighted = selecting || it.selected) }
-                    }
-                }
-                if (glass) {
-                    // Warna area tombol navigasi sistem disamakan dengan bar aplikasi.
-                    val base = if (surface.luminance() > 0.5f) ComposeColor(0xFFFAFAFA) else ComposeColor(0xFF121212)
-                    val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(inset + 12.dp)
-                            .background(base)
-                    )
+            if (viewModel.preferences.liquidGlass) {
+                GlassNavigationBar(backdrop, items, selecting) { pager.targetPage }
+            } else {
+                NavigationBar {
+                    items.forEach { ArtNavigationItem(it, highlighted = selecting || it.selected) }
                 }
             }
         }
