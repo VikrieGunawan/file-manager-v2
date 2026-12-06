@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,9 +15,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
 import com.file.manager.v2.access.Access
@@ -28,18 +33,27 @@ import com.file.manager.v2.data.Files
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BreadcrumbBar
 import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private class Listing(val source: File?, val info: ArchiveInfo?, val error: String?)
+private class Listing(
+    val source: File?,
+    val info: ArchiveInfo?,
+    val error: String?,
+    val tree: Map<String, List<ArchiveItem>> = emptyMap()
+)
 
 private fun visualItem(entry: ArchiveItem, children: Int) =
     FileItem(File(entry.name), entry.name, entry.directory, entry.size, entry.modified, children)
@@ -59,25 +73,45 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
     var password by remember(target) { mutableStateOf("") }
     var attempt by remember(target) { mutableIntStateOf(0) }
 
+    var phase by remember(target, attempt) { mutableStateOf("Preparing archive") }
+    var entries by remember(target, attempt) { mutableIntStateOf(0) }
+    var latest by remember(target, attempt) { mutableStateOf("") }
+
     val listing by produceState<Listing?>(null, target, attempt, viewModel.hasAccess) {
         value = null
+        entries = 0
+        latest = ""
+        phase = "Preparing archive"
         if (!viewModel.hasAccess) return@produceState
         val source = viewModel.prepare(target)
         value = if (source == null) {
             Listing(null, null, "Cannot open this archive")
         } else {
+            phase = "Reading archive"
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     if (!source.isFile) throw IOException("Archive was not found")
-                    Archives.read(source, password) { ensureActive() }
+                    val read = Archives.read(source, password, { count, path ->
+                        entries = count
+                        latest = path
+                    }) { ensureActive() }
+                    entries = read.items.size
+                    phase = "Organizing files"
+                    read to Archives.tree(read.items)
                 }
             }
-            Listing(source, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "Cannot read this archive" })
+            val pair = result.getOrNull()
+            Listing(
+                source,
+                pair?.first,
+                result.exceptionOrNull()?.let { it.message ?: "Cannot read this archive" },
+                pair?.second.orEmpty()
+            )
         }
     }
 
     val info = listing?.info
-    val tree = remember(info) { info?.let { Archives.tree(it.items) }.orEmpty() }
+    val tree = listing?.tree.orEmpty()
     val shown = tree[folder].orEmpty().distinctBy { it.path }
         .filter { preferences.hidden || !it.name.startsWith(".") }
     val trail = generateSequence(folder) { if (it.isEmpty()) null else it.substringBeforeLast('/', "") }
@@ -131,7 +165,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
             if (!viewModel.hasAccess) {
                 item { EmptyState(false, "Storage permission required") }
             } else if (current == null) {
-                item { EmptyState(true, "") }
+                item { ArchiveLoading(target, phase, entries, latest, onBack) }
             } else if (current.error != null) {
                 item {
                     SectionCard {
@@ -194,6 +228,45 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ArchiveLoading(target: File, phase: String, entries: Int, latest: String, onCancel: () -> Unit) {
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            seconds++
+        }
+    }
+    val summary = listOfNotNull(
+        Files.formatSize(target.length()),
+        if (entries > 0) "$entries item(s)" else null,
+        "%d:%02d".format(seconds / 60, seconds % 60)
+    ).joinToString("  |  ")
+    SectionCard {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            InfiniteProgressIndicator()
+            Text(phase, Modifier.padding(top = 16.dp), fontWeight = FontWeight.Bold)
+            Text(
+                summary,
+                Modifier.padding(top = 4.dp),
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+            if (latest.isNotEmpty()) {
+                Text(
+                    latest,
+                    Modifier.padding(top = 4.dp),
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(text = "Cancel", onClick = onCancel, modifier = Modifier.padding(top = 16.dp).fillMaxWidth())
         }
     }
 }

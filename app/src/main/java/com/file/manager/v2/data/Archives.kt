@@ -80,13 +80,14 @@ object Archives {
         return found.ifEmpty { listOf(file) }
     }
 
-    fun read(file: File, password: String, check: () -> Unit): ArchiveInfo = reading(file, password) { archive, state ->
+    fun read(file: File, password: String, progress: (Int, String) -> Unit = { _, _ -> }, check: () -> Unit): ArchiveInfo = reading(file, password) { archive, state ->
         val items = ArrayList<ArchiveItem>()
         var entry = Archive.readNextHeader(archive)
         while (entry != 0L) {
             check()
             item(file, entry)?.let {
                 items.add(it)
+                if (items.size and 127 == 0) progress(items.size, it.path)
                 if (it.encrypted) state.encrypted = true
             }
             if (items.size > LIMIT) throw IOException("Archive has too many entries")

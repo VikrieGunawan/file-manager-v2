@@ -35,8 +35,10 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
@@ -97,7 +99,6 @@ fun AppTopBar(
             Box(
                 Modifier
                     .layoutId("title")
-                    .padding(horizontal = titlePadding)
                     .graphicsLayer {
                         alpha = smallAlpha.value
                         translationY = smallShift.value
@@ -144,7 +145,7 @@ fun AppTopBar(
                             style = MiuixTheme.textStyles.body2,
                             softWrap = false,
                             maxLines = 1,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -153,7 +154,6 @@ fun AppTopBar(
                 Box(
                     Modifier
                         .layoutId("smallSubtitle")
-                        .padding(horizontal = titlePadding)
                         .graphicsLayer {
                             alpha = smallAlpha.value
                             translationY = smallShift.value
@@ -165,7 +165,7 @@ fun AppTopBar(
                         style = MiuixTheme.textStyles.body2,
                         softWrap = false,
                         maxLines = 1,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -182,7 +182,9 @@ fun AppTopBar(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val navigation = measurables.fastFirst { it.layoutId == "navigationIcon" }.measure(loose)
         val actionIcons = measurables.fastFirst { it.layoutId == "actionIcons" }.measure(loose)
-        val titleWidth = (constraints.maxWidth - navigation.width - actionIcons.width).coerceAtLeast(0)
+        val edge = 4.dp.roundToPx()
+        val gap = if (navigation.width == 0) titlePadding.roundToPx() else edge
+        val titleWidth = (constraints.maxWidth - navigation.width - gap - actionIcons.width - edge).coerceAtLeast(0)
         val titleBox = loose.copy(maxWidth = titleWidth)
         val titleItem = measurables.fastFirst { it.layoutId == "title" }.measure(titleBox)
         val large = measurables.fastFirst { it.layoutId == "largeTitle" }
@@ -210,8 +212,8 @@ fun AppTopBar(
 
         layout(constraints.maxWidth, contentTop + bottom.height) {
             navigation.placeRelative(0, center - navigation.height / 2)
-            titleItem.placeRelative(navigation.width, center - titleItem.height / 2)
-            smallSubtitle?.placeRelative(navigation.width, center + titleItem.height / 2)
+            titleItem.placeRelative(navigation.width + gap, center - titleItem.height / 2)
+            smallSubtitle?.placeRelative(navigation.width + gap, center + titleItem.height / 2)
             actionIcons.placeRelative(constraints.maxWidth - actionIcons.width, center - actionIcons.height / 2)
             large.placeRelative(0, 0)
             bottom.placeRelative(0, contentTop)
