@@ -171,6 +171,17 @@ object Archives {
         ExtractCount(files, skipped)
     }
 
+    fun entry(cache: File, source: File, item: ArchiveItem, password: String, check: () -> Unit): File {
+        val key = (source.absolutePath + source.lastModified()).hashCode().toUInt()
+        val folder = File(cache, "shared/archive-$key")
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot prepare ${item.name}")
+        if (item.size > folder.usableSpace) throw IOException("Not enough free space")
+        val count = extract(source, folder, password, setOf(item.path), Conflict.Overwrite, check) { _, _ -> }
+        val target = File(folder, item.path)
+        if (count.files == 0 || !target.isFile) throw IOException("Cannot open ${item.name}")
+        return target
+    }
+
     fun included(path: String, selected: Set<String>): Boolean =
         selected.isEmpty() || generateSequence(path) { it.substringBeforeLast('/', "").ifEmpty { null } }
             .any { it in selected }

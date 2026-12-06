@@ -198,6 +198,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
     ) {
         if (file == null) return@WindowBottomSheet
         val details = remember(file) { Files.item(file) }
+        val temporary = file.absolutePath.startsWith(context.cacheDir.absolutePath)
         Column(Modifier.heightIn(max = 600.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -229,13 +230,13 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
                     viewModel.message = "Path copied"
                     dismiss()
                 }
-                if (editable) {
-                    QuickAction(R.drawable.ic3d_text, "Edit text") {
+                if (editable && !temporary) {
+                    QuickAction(R.drawable.ic3d_edit, "Edit text") {
                         dismiss()
                         edit(file)
                     }
                 }
-                if (Archives.browsable(file) && !Access.isElevated(file)) {
+                if (Archives.browsable(file) && !Access.isElevated(file) && !temporary) {
                     QuickAction(R.drawable.ic3d_archive, "Extract") {
                         dismiss()
                         viewModel.openArchive(file)
@@ -265,7 +266,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
                 TextButton(
                     text = "Always",
                     onClick = { open(file, true) },
-                    enabled = chosen != null && file.extension.isNotEmpty(),
+                    enabled = chosen != null && file.extension.isNotEmpty() && !Archives.supports(file),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     modifier = Modifier.weight(1f)
                 )

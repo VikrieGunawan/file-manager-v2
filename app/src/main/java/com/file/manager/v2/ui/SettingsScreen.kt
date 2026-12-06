@@ -156,7 +156,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
                 }
             }
             item {
-                SectionHeader(R.drawable.ic3d_internal, "Advanced access")
+                SectionHeader(R.drawable.ic3d_access, "Advanced access")
                 SectionCard {
                     val access = viewModel.access
                     ArrowPreference(

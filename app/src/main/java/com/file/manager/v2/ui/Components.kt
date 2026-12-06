@@ -286,7 +286,8 @@ fun FileActions(
     files: List<File>,
     show: Boolean,
     onDismiss: () -> Unit,
-    onEdit: (File) -> Unit
+    onEdit: (File) -> Unit,
+    onSelect: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val single = files.singleOrNull()
@@ -326,6 +327,11 @@ fun FileActions(
     }
 
     ActionSheet(show, single?.name ?: "${files.size} selected", onDismiss) {
+        val extractable = single != null && Archives.browsable(single) && !Access.isElevated(single)
+        if (single != null && extractable) {
+            SheetAction("Extract") { act { viewModel.openArchive(single) } }
+        }
+        if (onSelect != null) SheetAction("Select") { act(onSelect) }
         if (single != null) {
             if (single.isFile) {
                 SheetAction("Open with") {
@@ -357,9 +363,6 @@ fun FileActions(
             SheetAction("Share") { act { viewModel.share(context, files) } }
         }
         SheetAction("Compress to ZIP") { act { viewModel.zip(files) } }
-        if (single != null && Archives.browsable(single) && !Access.isElevated(single)) {
-            SheetAction("Extract") { act { viewModel.openArchive(single) } }
-        }
         SheetAction("Delete") { act { viewModel.requestDelete(files) } }
     }
 

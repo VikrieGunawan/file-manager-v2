@@ -59,6 +59,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data class Extract(val path: String) : Route
+
+    @Serializable
+    data class Browse(val path: String) : Route
 }
 
 val accents = listOf(
@@ -118,6 +121,13 @@ fun App(viewModel: FileViewModel) {
                 }
             }
 
+            LaunchedEffect(viewModel.browseRequest) {
+                viewModel.browseRequest?.let {
+                    push(Route.Browse(it.absolutePath))
+                    viewModel.browseRequest = null
+                }
+            }
+
             NavDisplay(backStack = backStack, onBack = back) {
                 entry<Route.Main> { MainScreen(viewModel, active = backStack.size == 1, push = push, edit = edit) }
                 entry<Route.About> { AboutScreen(back) }
@@ -126,8 +136,18 @@ fun App(viewModel: FileViewModel) {
                 entry<Route.Collection> { CollectionScreen(viewModel, it.name, back, edit) }
                 entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
                 entry<Route.Extract> { ArchiveScreen(viewModel, File(it.path), back) }
+                entry<Route.Browse> { ArchiveBrowserScreen(viewModel, File(it.path), back) }
             }
             GlobalDialogs(viewModel)
+            val menu = viewModel.menuFile
+            FileActions(
+                viewModel = viewModel,
+                files = listOfNotNull(menu),
+                show = viewModel.menuShown,
+                onDismiss = { viewModel.menuShown = false },
+                onEdit = edit,
+                onSelect = menu?.takeIf { viewModel.menuSelectable }?.let { file -> { viewModel.toggle(file) } }
+            )
             OpenWithSheet(viewModel, edit)
         }
     }

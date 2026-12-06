@@ -64,13 +64,13 @@ data class StorageIndex(
 
 object Files {
     private const val LARGE_FILE = 50L * 1024 * 1024
-    private const val EDIT_LIMIT = 256 * 1024
+    private const val EDIT_LIMIT = 512 * 1024
     private val controls = setOf(9, 10, 12, 13, 27)
     private val binary = setOf(
         "pdf", "doc", "docx", "docm", "dot", "dotx", "xls", "xlsx", "xlsm", "xlsb", "xlc", "ppt", "pptx", "pptm",
         "odt", "ods", "odp", "rtf", "epub", "mobi", "pages", "numbers", "key",
-        "apk", "apks", "xapk", "apkm", "aab", "aar", "jar", "dex", "odex", "vdex", "oat", "art", "so", "o", "a",
-        "class", "exe", "dll", "msi", "bin", "dat", "img", "dmg", "obb",
+        "apk", "apks", "xapk", "apkm", "aab", "aar", "jar", "dex", "odex", "vdex", "oat", "art", "so",
+        "class", "exe", "dll", "msi", "dmg", "obb",
         "db", "sqlite", "sqlite3", "ttf", "otf", "woff", "woff2",
         "psd", "ico", "tif", "tiff", "raw", "dng", "mid", "midi", "wma", "wmv", "flv", "m4v", "mpg", "mpeg"
     )
@@ -221,9 +221,14 @@ object Files {
         }
         if (bytes.size > EDIT_LIMIT) throw IOException("File is too large to edit")
         if (bytes.any { it >= 0 && it < 32 && it.toInt() !in controls }) throw IOException("This is not a text file")
-        return runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }
+        val text = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }
             .getOrElse { throw IOException("This is not a UTF-8 text file") }
+        if (text.count(::garbled) > text.length / 100) throw IOException("This text looks corrupted")
+        return text
     }
+
+    private fun garbled(char: Char): Boolean = char.code == 0xFFFD || char.code in 0x7F..0x9F ||
+        char.category == CharCategory.PRIVATE_USE || char.category == CharCategory.UNASSIGNED
 
     fun writeText(file: File, text: String) {
         val target = Access.resolve(file)

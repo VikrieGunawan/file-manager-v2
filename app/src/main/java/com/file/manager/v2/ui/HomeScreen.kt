@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
+import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.Files
 import com.file.manager.v2.data.Volume
@@ -147,7 +148,13 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
                         onClick = {
                             viewModel.openFile(item.file)
                         },
-                        onLongClick = { item.file.parentFile?.let { viewModel.openFolder(it) } }
+                        onLongClick = {
+                            if (Archives.supports(item.file)) {
+                                viewModel.showMenu(item.file, false)
+                            } else {
+                                item.file.parentFile?.let { viewModel.openFolder(it) }
+                            }
+                        }
                     )
                 }
             }

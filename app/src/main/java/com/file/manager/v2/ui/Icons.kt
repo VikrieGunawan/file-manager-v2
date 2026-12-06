@@ -10,9 +10,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article as ArticleGlyph
 import androidx.compose.material.icons.automirrored.rounded.MenuBook as MenuBookGlyph
 import androidx.compose.material.icons.automirrored.rounded.TextSnippet as TextSnippetGlyph
+import androidx.compose.material.icons.rounded.AdminPanelSettings as AdminPanelSettingsGlyph
 import androidx.compose.material.icons.rounded.Android as AndroidGlyph
 import androidx.compose.material.icons.rounded.CleaningServices as CleaningServicesGlyph
 import androidx.compose.material.icons.rounded.Description as DescriptionGlyph
+import androidx.compose.material.icons.rounded.EditNote as EditNoteGlyph
 import androidx.compose.material.icons.rounded.FolderZip as FolderZipGlyph
 import androidx.compose.material.icons.rounded.GridOn as GridOnGlyph
 import androidx.compose.material.icons.rounded.Handyman as HandymanGlyph
@@ -144,6 +146,8 @@ private fun glyphFor(art: Int): Glyph? = when (art) {
     R.drawable.ic3d_theme -> Glyph(MiuixIcons.Theme.solid(0), purple)
     R.drawable.ic3d_broom -> Glyph(Icons.Rounded.CleaningServicesGlyph, teal)
     R.drawable.ic3d_tools -> Glyph(Icons.Rounded.HandymanGlyph, blue)
+    R.drawable.ic3d_access -> Glyph(Icons.Rounded.AdminPanelSettingsGlyph, teal)
+    R.drawable.ic3d_edit -> Glyph(Icons.Rounded.EditNoteGlyph, blue)
     R.drawable.ic3d_lock -> Glyph(MiuixIcons.Lock.solid(0, 2), orange)
     R.drawable.ic3d_info -> Glyph(MiuixIcons.Info.solid(0, 2, 3), blue)
     R.drawable.ic3d_storage -> Glyph(Icons.Rounded.SaveGlyph, blue)

@@ -17,6 +17,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.file.manager.v2.access.Access
 import com.file.manager.v2.access.AccessState
+import com.file.manager.v2.data.ArchiveItem
 import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Cleaner
 import com.file.manager.v2.data.FileItem
@@ -324,6 +325,33 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     var archiveRequest by mutableStateOf<File?>(null)
 
+    var browseRequest by mutableStateOf<File?>(null)
+
+    var menuFile by mutableStateOf<File?>(null)
+        private set
+    var menuSelectable = false
+        private set
+    var menuShown by mutableStateOf(false)
+
+    fun showMenu(file: File, selectable: Boolean) {
+        menuFile = file
+        menuSelectable = selectable
+        menuShown = true
+    }
+
+    fun openEntry(source: File, entry: ArchiveItem, password: String) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            val cache = getApplication<Application>().cacheDir
+            val result = withContext(Dispatchers.IO) {
+                runCatching { Archives.entry(cache, source, entry, password) { ensureActive() } }
+            }
+            busy = false
+            result.onSuccess { openFile(it) }.onFailure { message = it.message ?: "Cannot open this file" }
+        }
+    }
+
     val archive = ArchiveSession(viewModelScope) { text, remove ->
         message = text
         refresh()
@@ -336,8 +364,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openFile(file: File, choose: Boolean = false) {
-        if (!choose && Archives.supports(file) && !Access.isElevated(file) && defaultApp(file.extension) == null) {
-            openArchive(file)
+        if (!choose && Archives.supports(file)) {
+            browseRequest = file
         } else {
             openRequest = OpenRequest(file, choose)
         }

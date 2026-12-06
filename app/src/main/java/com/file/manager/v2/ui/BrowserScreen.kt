@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
+import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.FileItem
 import com.file.manager.v2.data.Files
@@ -93,6 +94,14 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
             selecting -> viewModel.toggle(item.file)
             item.isDirectory -> viewModel.navigate(item.file)
             else -> viewModel.openFile(item.file)
+        }
+    }
+
+    val hold: (FileItem) -> Unit = { item ->
+        if (!selecting && !item.isDirectory && Archives.supports(item.file)) {
+            viewModel.showMenu(item.file, true)
+        } else {
+            viewModel.toggle(item.file)
         }
     }
 
@@ -219,7 +228,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                                 else -> Files.formatSize(item.size)
                             },
                             visual = { FileVisual(item, preferences.thumbnails, 72.dp) },
-                            onLongClick = { viewModel.toggle(item.file) },
+                            onLongClick = { hold(item) },
                             onClick = { open(item) }
                         )
                     })
@@ -231,7 +240,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                         thumbnails = preferences.thumbnails,
                         selected = if (selecting) item.file in viewModel.selection else null,
                         onClick = { open(item) },
-                        onLongClick = { viewModel.toggle(item.file) },
+                        onLongClick = { hold(item) },
                         favorite = item.file.absolutePath in viewModel.favorites
                     )
                 }
