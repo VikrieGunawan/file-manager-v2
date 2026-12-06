@@ -3,13 +3,16 @@ package com.file.manager.v2.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -34,13 +37,15 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BreadcrumbBar
 import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -76,11 +81,15 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
     var phase by remember(target, attempt) { mutableStateOf("Preparing archive") }
     var entries by remember(target, attempt) { mutableIntStateOf(0) }
     var latest by remember(target, attempt) { mutableStateOf("") }
+    var done by remember(target, attempt) { mutableLongStateOf(0L) }
+    var total by remember(target, attempt) { mutableLongStateOf(0L) }
 
     val listing by produceState<Listing?>(null, target, attempt, viewModel.hasAccess) {
         value = null
         entries = 0
         latest = ""
+        done = 0L
+        total = 0L
         phase = "Preparing archive"
         if (!viewModel.hasAccess) return@produceState
         val source = viewModel.prepare(target)
@@ -88,6 +97,14 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
             Listing(null, null, "Cannot open this archive")
         } else {
             phase = "Reading archive"
+            total = Archives.totalSize(source)
+            val poller = launch(Dispatchers.IO) {
+                while (isActive) {
+                    val now = Archives.consumed(source)
+                    if (now > done) done = now
+                    delay(100)
+                }
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     if (!source.isFile) throw IOException("Archive was not found")
@@ -96,10 +113,12 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
                         latest = path
                     }) { ensureActive() }
                     entries = read.items.size
+                    done = total
                     phase = "Organizing files"
                     read to Archives.tree(read.items)
                 }
             }
+            poller.cancel()
             val pair = result.getOrNull()
             Listing(
                 source,
@@ -165,7 +184,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
             if (!viewModel.hasAccess) {
                 item { EmptyState(false, "Storage permission required") }
             } else if (current == null) {
-                item { ArchiveLoading(target, phase, entries, latest, onBack) }
+                item { ArchiveLoading(phase, entries, latest, done, total, onBack) }
             } else if (current.error != null) {
                 item {
                     SectionCard {
@@ -233,29 +252,32 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
 }
 
 @Composable
-private fun ArchiveLoading(target: File, phase: String, entries: Int, latest: String, onCancel: () -> Unit) {
-    var seconds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            seconds++
-        }
+private fun ArchiveLoading(phase: String, entries: Int, latest: String, done: Long, total: Long, onCancel: () -> Unit) {
+    val target = when {
+        phase == "Organizing files" -> 1f
+        phase == "Preparing archive" || total <= 0L -> null
+        else -> (done.toFloat() / total).coerceIn(0f, 1f)
     }
+    val fraction by animateFloatAsState(target ?: 0f, tween(150), label = "archive")
     val summary = listOfNotNull(
-        Files.formatSize(target.length()),
-        if (entries > 0) "$entries item(s)" else null,
-        "%d:%02d".format(seconds / 60, seconds % 60)
+        if (total > 0L && phase != "Preparing archive") "${Files.formatSize(minOf(done, total))} of ${Files.formatSize(total)}" else null,
+        if (entries > 0) "$entries item(s)" else null
     ).joinToString("  |  ")
     SectionCard {
-        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            InfiniteProgressIndicator()
-            Text(phase, Modifier.padding(top = 16.dp), fontWeight = FontWeight.Bold)
-            Text(
-                summary,
-                Modifier.padding(top = 4.dp),
-                fontSize = 13.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(phase, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                if (target != null) Text("${(fraction * 100).toInt()}%", fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), progress = if (target == null) null else fraction)
+            if (summary.isNotEmpty()) {
+                Text(
+                    summary,
+                    Modifier.padding(top = 10.dp),
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
             if (latest.isNotEmpty()) {
                 Text(
                     latest,

@@ -53,7 +53,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardColors
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.PullToRefresh
@@ -200,6 +205,13 @@ fun EmptyState(loading: Boolean, text: String) {
 }
 
 @Composable
+fun sheetCardColors(): CardColors {
+    val background = MiuixTheme.colorScheme.background
+    val color = if (background.luminance() > 0.5f) lerp(background, Color.Black, 0.06f) else lerp(background, Color.White, 0.12f)
+    return CardDefaults.defaultColors(color = color)
+}
+
+@Composable
 fun SheetAction(title: String, summary: String? = null, onClick: () -> Unit) {
     BasicComponent(title = title, summary = summary, onClick = onClick)
 }
@@ -207,7 +219,7 @@ fun SheetAction(title: String, summary: String? = null, onClick: () -> Unit) {
 @Composable
 fun ActionSheet(show: Boolean, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     WindowBottomSheet(show = show, title = title, onDismissRequest = onDismiss) {
-        Card(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Card(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp), colors = sheetCardColors()) {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) { content() }
         }
     }

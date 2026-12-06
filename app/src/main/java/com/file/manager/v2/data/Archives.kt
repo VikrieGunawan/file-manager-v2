@@ -223,6 +223,26 @@ object Archives {
         )
     }
 
+    fun totalSize(file: File): Long = parts(file).sumOf { it.length() }
+
+    fun consumed(file: File): Long {
+        val list = parts(file)
+        val paths = list.map { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+        val descriptors = File("/proc/self/fd").listFiles() ?: return 0L
+        var best = 0L
+        for (descriptor in descriptors) {
+            val index = paths.indexOf(runCatching { descriptor.canonicalPath }.getOrNull())
+            if (index < 0) continue
+            val position = runCatching {
+                File("/proc/self/fdinfo/${descriptor.name}").useLines { lines ->
+                    lines.firstOrNull { it.startsWith("pos:") }?.substringAfter(':')?.trim()?.toLong()
+                }
+            }.getOrNull() ?: continue
+            best = maxOf(best, list.take(index).sumOf { it.length() } + position)
+        }
+        return best
+    }
+
     fun acceptsPassword(file: File): Boolean =
         file.name.contains(".zip", ignoreCase = true) || file.extension.lowercase() in packages + "zipx"
 

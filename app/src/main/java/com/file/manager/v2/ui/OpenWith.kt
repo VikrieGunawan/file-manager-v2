@@ -102,6 +102,7 @@ private fun queryApps(context: Context, file: File, mime: String): List<AppTarge
 private fun RowScope.QuickAction(art: Int, label: String, onClick: () -> Unit) {
     Card(
         modifier = Modifier.weight(1f),
+        colors = sheetCardColors(),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
         onClick = onClick
@@ -202,7 +203,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit, preview: (File
         val details = remember(file) { Files.item(file) }
         val temporary = file.absolutePath.startsWith(context.cacheDir.absolutePath)
         Column(Modifier.heightIn(max = 600.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     FileVisual(details, viewModel.preferences.thumbnails, 60.dp)
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -258,7 +259,7 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit, preview: (File
                 }
             }
             TabRowWithContour(tabs = types, selectedTabIndex = type, onTabSelected = { type = it })
-            Card(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            Card(Modifier.fillMaxWidth().weight(1f, fill = false), colors = sheetCardColors()) {
                 val found = apps
                 if (found.isNullOrEmpty()) {
                     EmptyState(found == null, "No apps found. Try another type.")
