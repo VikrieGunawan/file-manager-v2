@@ -6,7 +6,11 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,13 +49,21 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val filters = listOf("All", "Folders", "Images", "Videos", "Audio", "Documents")
+
+private val filterArt = listOf(
+    R.drawable.ic3d_file,
+    R.drawable.ic3d_folder_open,
+    R.drawable.ic3d_picture,
+    R.drawable.ic3d_video,
+    R.drawable.ic3d_audio,
+    R.drawable.ic3d_document
+)
 
 private fun matches(item: FileItem, filter: Int): Boolean = when (filter) {
     0 -> true
@@ -86,6 +98,9 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
     val motion = rememberFolderMotion(viewModel.directory.absolutePath, viewModel.scrollMemory, scrollBehavior, true) {
         !viewModel.loading
     }
+    val frozen = remember { Frozen(visible) }
+    if (!motion.transitioning) frozen.value = visible
+    val listed = if (motion.transitioning) frozen.value else visible
 
     BackHandler(enabled = active && (selecting || viewModel.searching || !atRoot)) {
         when {
@@ -163,12 +178,14 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                             },
                             onItemClick = { position -> trail.getOrNull(position)?.let { viewModel.navigate(it) } }
                         )
-                        TabRow(
-                            tabs = filters,
-                            selectedTabIndex = filter,
-                            onTabSelected = { filter = it },
-                            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)
-                        )
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            filters.forEachIndexed { index, label ->
+                                ActionCard(filterArt[index], label, selected = filter == index) { filter = index }
+                            }
+                        }
                     }
                 }
             )
@@ -221,11 +238,11 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                     }
                 }
             }
-            if (visible.isEmpty()) {
+            if (listed.isEmpty()) {
                 item { EmptyState(viewModel.loading, "No files") }
             }
             if (preferences.grid) {
-                items(visible.chunked(3)) { row ->
+                items(listed.chunked(3)) { row ->
                     TileRow(row.map { item ->
                         Tile(
                             title = item.name,
@@ -241,7 +258,7 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                     })
                 }
             } else {
-                items(visible, key = { it.file.absolutePath }) { item ->
+                items(listed, key = { it.file.absolutePath }) { item ->
                     FileRow(
                         item = item,
                         thumbnails = preferences.thumbnails,

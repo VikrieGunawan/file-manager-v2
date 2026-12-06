@@ -442,6 +442,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restore(entry: TrashEntry) = execute("Restored") { Trash.restore(entry) }
 
+    fun restoreAll(list: List<TrashEntry>) = execute("Restored") { list.forEach { Trash.restore(it) } }
+
     fun purge(list: List<TrashEntry>) = execute("Permanently deleted") { Trash.remove(list) }
 
     fun closeDraft() {

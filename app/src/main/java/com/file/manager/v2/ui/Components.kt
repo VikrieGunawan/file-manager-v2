@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
@@ -431,7 +432,49 @@ fun openPermissionSettings(context: Context) {
     }
 }
 
-class FolderMotion(val state: LazyListState, val alpha: Animatable<Float, AnimationVector1D>, val stalled: Boolean)
+class Frozen<T>(var value: T)
+
+class FolderMotion(
+    val state: LazyListState,
+    val alpha: Animatable<Float, AnimationVector1D>,
+    val stalled: Boolean,
+    val transitioning: Boolean
+)
+
+@Composable
+fun ActionCard(
+    art: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    colors: CardColors = CardDefaults.defaultColors(),
+    onClick: () -> Unit
+) {
+    val accent = MiuixTheme.colorScheme.primary
+    Card(
+        modifier = modifier,
+        colors = if (selected) CardDefaults.defaultColors(color = accent.copy(alpha = 0.16f)) else colors,
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick
+    ) {
+        Column(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            IconBadge(art, 30.dp)
+            Text(
+                label,
+                Modifier.padding(top = 6.dp),
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else null,
+                color = if (selected) accent else MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
 
 @Composable
 fun rememberFolderMotion(
@@ -464,12 +507,12 @@ fun rememberFolderMotion(
         snapshotFlow { loaded() }.first { it }
         waiting.cancel()
         stalled = false
-        withFrameNanos { }
-        val saved = memory[key]
+        val saved = memory[key]?.copyOf()
         val moved = saved != null && (saved[0] > 0 || saved[1] > 0)
+        settled = key
+        withFrameNanos { }
         scrollBehavior.state.heightOffset = if (moved) scrollBehavior.state.heightOffsetLimit else 0f
         state.scrollToItem(saved?.get(0) ?: 0, saved?.get(1) ?: 0)
-        settled = key
         alpha.animateTo(1f, tween(240))
     }
 
@@ -477,5 +520,5 @@ fun rememberFolderMotion(
         snapshotFlow { Triple(settled == current, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
             .collect { (active, index, offset) -> if (active) memory[current] = intArrayOf(index, offset) }
     }
-    return FolderMotion(state, alpha, stalled)
+    return FolderMotion(state, alpha, stalled, settled != null && settled != key)
 }

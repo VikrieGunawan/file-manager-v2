@@ -145,9 +145,12 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
         if (entry.directory) folder = entry.path else viewModel.openEntry(source, entry, password)
     }
 
-    val motion = rememberFolderMotion("archive:${target.absolutePath}:$folder", viewModel.scrollMemory, scrollBehavior, false) {
+    val motion = rememberFolderMotion("archive:${target.absolutePath}:$folder", viewModel.scrollMemory, scrollBehavior, true) {
         listing != null
     }
+    val frozen = remember { Frozen(shown) }
+    if (!motion.transitioning) frozen.value = shown
+    val listed = if (motion.transitioning) frozen.value else shown
 
     Scaffold(
         topBar = {
@@ -195,7 +198,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
                         BasicComponent(title = "Cannot open this archive", summary = current.error)
                     }
                 }
-            } else if (shown.isEmpty()) {
+            } else if (listed.isEmpty()) {
                 item { EmptyState(false, "No files") }
             }
             val locked = info?.encrypted == true || current?.error?.contains("password", ignoreCase = true) == true
@@ -225,7 +228,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
                 }
             }
             if (preferences.grid) {
-                items(shown.chunked(3)) { row ->
+                items(listed.chunked(3)) { row ->
                     TileRow(row.map { entry ->
                         val children = tree[entry.path]?.size ?: 0
                         Tile(
@@ -237,7 +240,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
                     })
                 }
             } else {
-                items(shown, key = { it.path }) { entry ->
+                items(listed, key = { it.path }) { entry ->
                     val children = tree[entry.path]?.size ?: 0
                     SectionCard {
                         BasicComponent(

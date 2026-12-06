@@ -2,6 +2,17 @@ package com.file.manager.v2.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -96,9 +107,15 @@ fun CollectionScreen(viewModel: FileViewModel, name: String, onBack: () -> Unit,
 @Composable
 fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
+    val entries = viewModel.trash
     var target by remember { mutableStateOf<TrashEntry?>(null) }
     var showActions by remember { mutableStateOf(false) }
     var confirmEmpty by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<TrashEntry?>(null) }
+    val total by produceState(0L, entries) {
+        value = withContext(Dispatchers.IO) { entries.sumOf { runCatching { Files.totalSize(it.file) }.getOrDefault(0L) } }
+    }
 
     LaunchedEffect(viewModel.hasAccess) { viewModel.refreshTrash() }
 
@@ -106,38 +123,100 @@ fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
         topBar = {
             BackBar(
                 title = "Recycle bin",
-                subtitle = "${viewModel.trash.size} item(s)",
+                subtitle = if (entries.isEmpty()) "Nothing here" else "${entries.size} item(s)  |  ${Files.formatSize(total)}",
                 scrollBehavior = scrollBehavior,
                 onBack = onBack
             ) {
-                if (viewModel.trash.isNotEmpty()) {
+                if (entries.isNotEmpty()) {
                     IconButton(onClick = { confirmEmpty = true }) { HeaderIcon(R.drawable.ic3d_delete, "Empty") }
                 }
             }
         }
     ) { padding ->
         PageList(scrollBehavior, padding, 0.dp) {
-            if (viewModel.trash.isEmpty()) item { EmptyState(false, "Recycle bin is empty") }
-            items(viewModel.trash, key = { it.slot.absolutePath }) { entry ->
-                SectionCard {
-                    BasicComponent(
-                        title = entry.origin.name,
-                        summary = "${entry.origin.parent}  |  ${Files.formatDate(entry.deletedAt)}",
-                        onClick = {
-                            target = entry
-                            showActions = true
+            if (entries.isEmpty()) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 72.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        IconBadge(R.drawable.ic3d_delete, 96.dp)
+                        Text("Recycle bin is empty", Modifier.padding(top = 20.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Deleted files stay here until you empty the bin",
+                            Modifier.padding(top = 6.dp),
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                }
+            } else {
+                item {
+                    SectionCard {
+                        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(R.drawable.ic3d_delete, 52.dp)
+                            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                                Text("${entries.size} item(s)", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${Files.formatSize(total)}  |  since ${Files.formatDate(entries.minOf { it.deletedAt })}",
+                                    Modifier.padding(top = 2.dp),
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                            }
                         }
-                    )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ActionCard(R.drawable.ic3d_refresh, "Restore all", Modifier.weight(1f)) { confirmRestore = true }
+                        ActionCard(R.drawable.ic3d_delete, "Empty bin", Modifier.weight(1f)) { confirmEmpty = true }
+                    }
+                    SmallTitle("Deleted items")
+                }
+                items(entries, key = { it.slot.absolutePath }) { entry ->
+                    val details = remember(entry.file) { runCatching { Files.item(entry.file) }.getOrNull() }
+                    SectionCard {
+                        BasicComponent(
+                            title = entry.origin.name,
+                            summary = listOfNotNull(
+                                entry.origin.parent,
+                                listOfNotNull(
+                                    details?.let { if (it.isDirectory) "${it.childCount} item(s)" else Files.formatSize(it.size) },
+                                    Files.formatDate(entry.deletedAt)
+                                ).joinToString("  |  ")
+                            ).joinToString("\n"),
+                            startAction = {
+                                Box(Modifier.padding(end = 4.dp)) {
+                                    if (details != null) {
+                                        FileVisual(details, viewModel.preferences.thumbnails, 44.dp)
+                                    } else {
+                                        IconBadge(R.drawable.ic3d_file, 44.dp)
+                                    }
+                                }
+                            },
+                            endActions = {
+                                IconButton(onClick = { viewModel.restore(entry) }) { HeaderIcon(R.drawable.ic3d_refresh, "Restore") }
+                                IconButton(onClick = { confirmDelete = entry }) { HeaderIcon(R.drawable.ic3d_delete, "Delete") }
+                            },
+                            onClick = {
+                                target = entry
+                                showActions = true
+                            }
+                        )
+                    }
                 }
             }
         }
         ActionSheet(showActions, target?.origin?.name.orEmpty(), { showActions = false }) {
-            SheetAction("Restore") {
+            SheetAction("Restore", target?.origin?.parent) {
                 target?.let { viewModel.restore(it) }
                 showActions = false
             }
             SheetAction("Delete permanently") {
-                target?.let { viewModel.purge(listOf(it)) }
+                confirmDelete = target
                 showActions = false
             }
         }
@@ -146,8 +225,24 @@ fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
             title = "Empty recycle bin",
             summary = "All items will be permanently deleted.",
             confirm = "Empty",
-            onConfirm = { viewModel.purge(viewModel.trash) },
+            onConfirm = { viewModel.purge(entries) },
             onDismiss = { confirmEmpty = false }
+        )
+        ConfirmDialog(
+            show = confirmRestore,
+            title = "Restore all",
+            summary = "${entries.size} item(s) will return to their original folders.",
+            confirm = "Restore",
+            onConfirm = { viewModel.restoreAll(entries) },
+            onDismiss = { confirmRestore = false }
+        )
+        ConfirmDialog(
+            show = confirmDelete != null,
+            title = "Delete permanently",
+            summary = "${confirmDelete?.origin?.name.orEmpty()} will be deleted forever.",
+            confirm = "Delete",
+            onConfirm = { confirmDelete?.let { viewModel.purge(listOf(it)) } },
+            onDismiss = { confirmDelete = null }
         )
     }
 }
