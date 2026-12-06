@@ -16,7 +16,7 @@ android {
         applicationId = "com.file.manager.v2"
         minSdk = 28
         targetSdk = 36
-        versionCode = 16
+        versionCode = 17
         versionName = "1.0.0-beta"
     }
 
@@ -30,6 +30,12 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            keepDebugSymbols += setOf("**/libandroidx.graphics.path.so", "**/libarchive-jni.so")
         }
     }
 

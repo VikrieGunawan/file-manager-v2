@@ -25,7 +25,7 @@ import androidx.compose.material.icons.rounded.PieChart as PieChartGlyph
 import androidx.compose.material.icons.rounded.Save as SaveGlyph
 import androidx.compose.material.icons.rounded.SdCard as SdCardGlyph
 import androidx.compose.material.icons.rounded.Slideshow as SlideshowGlyph
-import androidx.compose.material.icons.rounded.StickyNote2 as StickyNote2Glyph
+import androidx.compose.material.icons.automirrored.rounded.StickyNote2 as StickyNote2Glyph
 import androidx.compose.material.icons.rounded.Storage as StorageGlyph
 import androidx.compose.material.icons.rounded.TableChart as TableChartGlyph
 import androidx.compose.material.icons.rounded.Terminal as TerminalGlyph
@@ -135,7 +135,7 @@ private fun glyphFor(art: Int): Glyph? = when (art) {
     R.drawable.ic3d_sheet -> Glyph(Icons.Rounded.GridOnGlyph, teal)
     R.drawable.ic3d_text -> Glyph(Icons.AutoMirrored.Rounded.TextSnippetGlyph, gray)
     R.drawable.ic3d_code -> Glyph(Icons.Rounded.TerminalGlyph, gray)
-    R.drawable.ic3d_markdown -> Glyph(Icons.Rounded.StickyNote2Glyph, purple)
+    R.drawable.ic3d_markdown -> Glyph(Icons.AutoMirrored.Rounded.StickyNote2Glyph, purple)
     R.drawable.ic3d_ebook -> Glyph(Icons.AutoMirrored.Rounded.MenuBookGlyph, amber)
     R.drawable.ic3d_app -> Glyph(Icons.Rounded.AndroidGlyph, green)
     R.drawable.ic3d_archive -> Glyph(Icons.Rounded.FolderZipGlyph, orange)

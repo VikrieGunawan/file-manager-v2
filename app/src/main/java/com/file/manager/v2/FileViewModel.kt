@@ -82,8 +82,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var root by mutableStateOf(volumes.first().root)
         private set
-    var directory by mutableStateOf(volumes.first().root)
     val scrollMemory = HashMap<String, IntArray>()
+    var directory by mutableStateOf(volumes.first().root)
         private set
     private var entries by mutableStateOf(emptyList<FileItem>())
     val items: List<FileItem>
