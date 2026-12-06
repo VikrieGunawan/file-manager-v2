@@ -145,6 +145,10 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
         if (entry.directory) folder = entry.path else viewModel.openEntry(source, entry, password)
     }
 
+    val motion = rememberFolderMotion("archive:${target.absolutePath}:$folder", viewModel.scrollMemory, scrollBehavior, false) {
+        listing != null
+    }
+
     Scaffold(
         topBar = {
             AppTopBar(
@@ -179,7 +183,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
             )
         }
     ) { padding ->
-        PageList(scrollBehavior, padding, 0.dp) {
+        PageList(scrollBehavior, padding, 0.dp, motion = motion) {
             val current = listing
             if (!viewModel.hasAccess) {
                 item { EmptyState(false, "Storage permission required") }

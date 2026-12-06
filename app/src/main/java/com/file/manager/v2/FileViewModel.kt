@@ -83,6 +83,7 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     var root by mutableStateOf(volumes.first().root)
         private set
     var directory by mutableStateOf(volumes.first().root)
+    val scrollMemory = HashMap<String, IntArray>()
         private set
     private var entries by mutableStateOf(emptyList<FileItem>())
     val items: List<FileItem>
@@ -280,7 +281,6 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     fun navigate(target: File) {
         closeSearch()
         directory = target
-        entries = emptyList()
         selection = emptySet()
         refresh()
     }

@@ -54,6 +54,14 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import top.yukonga.miuix.kmp.basic.Card
@@ -80,13 +88,17 @@ fun PageList(
     bottom: Dp,
     refreshing: () -> Boolean = { false },
     onRefresh: (() -> Unit)? = null,
+    motion: FolderMotion? = null,
     content: LazyListScope.() -> Unit
 ) {
+    val listState = motion?.state ?: rememberLazyListState()
     val contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 88.dp)
     val list: @Composable () -> Unit = {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = motion?.alpha?.value ?: 1f }
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -417,4 +429,53 @@ fun openPermissionSettings(context: Context) {
     } else {
         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, address))
     }
+}
+
+class FolderMotion(val state: LazyListState, val alpha: Animatable<Float, AnimationVector1D>, val stalled: Boolean)
+
+@Composable
+fun rememberFolderMotion(
+    key: String,
+    memory: MutableMap<String, IntArray>,
+    scrollBehavior: ScrollBehavior,
+    crossfade: Boolean,
+    ready: () -> Boolean
+): FolderMotion {
+    val state = rememberLazyListState()
+    val alpha = remember { Animatable(1f) }
+    var settled by remember { mutableStateOf<String?>(null) }
+    var stalled by remember { mutableStateOf(false) }
+    val current by rememberUpdatedState(key)
+    val loaded by rememberUpdatedState(ready)
+
+    LaunchedEffect(key) {
+        stalled = false
+        if (settled == null) {
+            alpha.snapTo(1f)
+        } else if (crossfade) {
+            alpha.animateTo(0f, tween(110))
+        } else {
+            alpha.snapTo(0f)
+        }
+        val waiting = launch {
+            delay(300)
+            stalled = true
+        }
+        snapshotFlow { loaded() }.first { it }
+        waiting.cancel()
+        stalled = false
+        withFrameNanos { }
+        val saved = memory[key]
+        val moved = saved != null && (saved[0] > 0 || saved[1] > 0)
+        scrollBehavior.state.heightOffset = if (moved) scrollBehavior.state.heightOffsetLimit else 0f
+        state.scrollToItem(saved?.get(0) ?: 0, saved?.get(1) ?: 0)
+        settled = key
+        alpha.animateTo(1f, tween(240))
+    }
+
+    LaunchedEffect(state) {
+        snapshotFlow { Triple(settled == current, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
+            .collect { (active, index, offset) -> if (active) memory[current] = intArrayOf(index, offset) }
+    }
+    return FolderMotion(state, alpha, stalled)
 }

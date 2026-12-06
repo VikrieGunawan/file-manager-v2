@@ -80,6 +80,30 @@ object Thumbnails {
         }
     }
 
+    private val packageName = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+    private val appIcons = LruCache<String, Bitmap>(2 * 1024 * 1024)
+    private val missing = HashSet<String>()
+
+    fun isPackage(name: String): Boolean = packageName.matches(name)
+
+    fun appIcon(context: Context, name: String): Bitmap? {
+        appIcons.get(name)?.let { return it }
+        if (synchronized(missing) { name in missing }) return null
+        val bitmap = runCatching {
+            val drawable = context.packageManager.getApplicationIcon(name)
+            val result = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, 96, 96)
+            drawable.draw(Canvas(result))
+            result
+        }.getOrNull()
+        if (bitmap == null) {
+            synchronized(missing) { missing.add(name) }
+        } else {
+            appIcons.put(name, bitmap)
+        }
+        return bitmap
+    }
+
     private fun app(context: Context, file: File): Bitmap? {
         val manager = context.packageManager
         val info = manager.getPackageArchiveInfo(file.absolutePath, 0)?.applicationInfo ?: return null
@@ -169,10 +193,32 @@ fun FileVisual(item: FileItem, thumbnails: Boolean, size: Dp = 44.dp) {
             null
         }
     }
+    val owner by produceState<ImageBitmap?>(null, item.name, thumbnails) {
+        value = if (thumbnails && item.isDirectory && Thumbnails.isPackage(item.name)) {
+            withContext(Dispatchers.IO) { Thumbnails.appIcon(context, item.name)?.asImageBitmap() }
+        } else {
+            null
+        }
+    }
     val bitmap = image
     if (bitmap != null) {
         Image(bitmap, null, Modifier.size(size).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+    } else if (item.isDirectory) {
+        val badge = owner
+        if (badge == null) {
+            IconBadge(R.drawable.ic3d_folder, size)
+        } else {
+            Box(Modifier.size(size)) {
+                IconBadge(R.drawable.ic3d_folder, size)
+                Image(
+                    badge,
+                    null,
+                    Modifier.align(Alignment.BottomEnd).size(size * 0.46f).clip(RoundedCornerShape(size * 0.12f)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
     } else {
-        if (item.isDirectory) IconBadge(R.drawable.ic3d_folder, size) else TypedIcon(item.file, size)
+        TypedIcon(item.file, size)
     }
 }

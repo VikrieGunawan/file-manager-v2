@@ -6,7 +6,9 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -21,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -39,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.BreadcrumbItem
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TabRow
@@ -79,6 +83,9 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
     val rootLabel = viewModel.volumes.firstOrNull { it.root == viewModel.root }?.label ?: "Storage"
 
     LaunchedEffect(viewModel.directory) { filter = 0 }
+    val motion = rememberFolderMotion(viewModel.directory.absolutePath, viewModel.scrollMemory, scrollBehavior, true) {
+        !viewModel.loading
+    }
 
     BackHandler(enabled = active && (selecting || viewModel.searching || !atRoot)) {
         when {
@@ -182,7 +189,8 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
         },
         popupHost = {}
     ) { padding ->
-        PageList(scrollBehavior, padding, bottom, { viewModel.loading }, { viewModel.refresh() }) {
+        Box {
+        PageList(scrollBehavior, padding, bottom, { viewModel.loading }, { viewModel.refresh() }, motion) {
             if (!viewModel.hasAccess) {
                 item { PermissionCard(viewModel) }
                 return@PageList
@@ -244,6 +252,10 @@ fun BrowserScreen(viewModel: FileViewModel, bottom: Dp, active: Boolean, edit: (
                     )
                 }
             }
+        }
+        if (motion.stalled) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { InfiniteProgressIndicator() }
+        }
         }
         ActionSheet(showMenu, "Options", { showMenu = false }) {
             SheetAction("New folder or file") {
