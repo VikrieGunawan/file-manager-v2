@@ -13,6 +13,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.text.DateFormat
 import java.util.Date
@@ -35,6 +37,8 @@ data class FileItem(
     val modified: Long,
     val childCount: Int
 )
+
+class TextDoc(val text: String, val charset: String, val bom: Boolean)
 
 enum class VolumeKind { Internal, SdCard, Usb, Root }
 
@@ -64,17 +68,16 @@ data class StorageIndex(
 
 object Files {
     private const val LARGE_FILE = 50L * 1024 * 1024
-    private const val EDIT_LIMIT = 512 * 1024
-    private val controls = setOf(9, 10, 12, 13, 27)
-    private val binary = setOf(
-        "pdf", "doc", "docx", "docm", "dot", "dotx", "xls", "xlsx", "xlsm", "xlsb", "xlc", "ppt", "pptx", "pptm",
-        "odt", "ods", "odp", "rtf", "epub", "mobi", "pages", "numbers", "key",
-        "apk", "apks", "xapk", "apkm", "aab", "aar", "jar", "dex", "odex", "vdex", "oat", "art", "so",
-        "class", "exe", "dll", "msi", "dmg", "obb",
-        "db", "sqlite", "sqlite3", "ttf", "otf", "woff", "woff2",
-        "psd", "ico", "tif", "tiff", "raw", "dng", "mid", "midi", "wma", "wmv", "flv", "m4v", "mpg", "mpeg"
+    private const val EDIT_LIMIT = 10 * 1024 * 1024
+    private val controls = setOf(8, 9, 10, 12, 13, 27)
+    private val marks = listOf(
+        "UTF-32LE" to byteArrayOf(-1, -2, 0, 0),
+        "UTF-32BE" to byteArrayOf(0, 0, -2, -1),
+        "UTF-8" to byteArrayOf(-17, -69, -65),
+        "UTF-16LE" to byteArrayOf(-1, -2),
+        "UTF-16BE" to byteArrayOf(-2, -1)
     )
-    private val textual = setOf("ts")
+    private val legacy = listOf("Shift_JIS", "GBK", "Big5", "EUC-KR")
 
     val rootVolume = Volume("Root folder", File("/"), VolumeKind.Root)
 
@@ -197,21 +200,14 @@ object Files {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun editable(file: File): Boolean {
-        val extension = file.extension.lowercase()
-        if (extension in binary) return false
-        if (extension !in textual && Category.of(file) in listOf(Category.Images, Category.Videos, Category.Audio)) {
-            return false
-        }
-        return runCatching { readText(file) }.isSuccess
-    }
+    fun editable(file: File): Boolean = runCatching { readDoc(file) }.isSuccess
 
-    fun readText(file: File): String {
+    fun readDoc(file: File): TextDoc {
         val source = Access.resolve(file)
         if (source.length() > EDIT_LIMIT) throw IOException("File is too large to edit")
         val bytes = Access.input(source).use { input ->
             val output = ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
+            val buffer = ByteArray(65536)
             while (output.size() <= EDIT_LIMIT) {
                 val read = input.read(buffer)
                 if (read < 0) break
@@ -220,31 +216,92 @@ object Files {
             output.toByteArray()
         }
         if (bytes.size > EDIT_LIMIT) throw IOException("File is too large to edit")
-        if (bytes.any { it >= 0 && it < 32 && it.toInt() !in controls }) throw IOException("This is not a text file")
-        val text = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }
-            .getOrElse { throw IOException("This is not a UTF-8 text file") }
-        if (text.count(::garbled) > text.length / 100) throw IOException("This text looks corrupted")
-        return text
+        return decode(bytes)
     }
 
+    private fun decode(bytes: ByteArray): TextDoc {
+        val mark = marks.firstOrNull { (_, prefix) -> bytes.size >= prefix.size && prefix.indices.all { bytes[it] == prefix[it] } }
+        if (mark != null) {
+            val text = strict(bytes.copyOfRange(mark.second.size, bytes.size), mark.first) ?: throw notText()
+            verify(text)
+            return TextDoc(text, mark.first, true)
+        }
+        val wide = wideCharset(bytes)
+        if (wide != null) {
+            val text = strict(bytes, wide) ?: throw notText()
+            verify(text)
+            return TextDoc(text, wide, false)
+        }
+        if (bytes.any { it.toInt() == 0 }) throw notText()
+        strict(bytes, "UTF-8")?.let {
+            verify(it)
+            return TextDoc(it, "UTF-8", false)
+        }
+        val latin = Charset.forName("windows-1252")
+        val western = String(bytes, latin)
+        val name = if (western.toByteArray(latin).contentEquals(bytes)) "windows-1252" else "ISO-8859-1"
+        val plain = if (name == "windows-1252") western else String(bytes, Charsets.ISO_8859_1)
+        if (clean(plain)) return TextDoc(plain, name, false)
+        for (candidate in legacy) {
+            val text = runCatching { strict(bytes, candidate) }.getOrNull() ?: continue
+            if (clean(text)) return TextDoc(text, candidate, false)
+        }
+        throw IOException("This text looks corrupted")
+    }
+
+    private fun wideCharset(bytes: ByteArray): String? {
+        val pairs = minOf(bytes.size, 8192) / 2
+        if (bytes.size % 2 != 0 || pairs == 0) return null
+        var even = 0
+        var odd = 0
+        for (index in 0 until pairs) {
+            if (bytes[index * 2].toInt() == 0) even++
+            if (bytes[index * 2 + 1].toInt() == 0) odd++
+        }
+        return when {
+            odd * 10 >= pairs * 3 && even == 0 -> "UTF-16LE"
+            even * 10 >= pairs * 3 && odd == 0 -> "UTF-16BE"
+            else -> null
+        }
+    }
+
+    private fun strict(bytes: ByteArray, name: String): String? = runCatching {
+        Charset.forName(name).newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes)).toString()
+    }.getOrNull()
+
+    private fun clean(text: String): Boolean = text.count { garbled(it) } <= text.length / 100
+
+    private fun verify(text: String) {
+        if (!clean(text)) throw IOException("This text looks corrupted")
+    }
+
+    private fun notText() = IOException("This is not a text file")
+
     private fun garbled(char: Char): Boolean = char.code == 0xFFFD || char.code in 0x7F..0x9F ||
+        (char.code < 32 && char.code !in controls) ||
         char.category == CharCategory.PRIVATE_USE || char.category == CharCategory.UNASSIGNED
 
-    fun writeText(file: File, text: String) {
+    fun writeText(file: File, text: String, charset: String = "UTF-8", bom: Boolean = false): String {
         val target = Access.resolve(file)
+        val used = if (Charset.isSupported(charset) && Charset.forName(charset).newEncoder().canEncode(text)) charset else "UTF-8"
+        val prefix = if (bom && used == charset) marks.first { it.first == used }.second else ByteArray(0)
+        val bytes = prefix + text.toByteArray(Charset.forName(used))
         if (target is ExtendedFile) {
-            val bytes = text.toByteArray()
             Access.output(target).use { it.write(bytes) }
             settle(target, bytes.size.toLong())
-            return
+            return used
         }
         val temporary = File.createTempFile(".edit", ".tmp", target.parentFile)
         try {
-            temporary.writeText(text)
+            temporary.writeBytes(bytes)
             if (!temporary.renameTo(target)) throw IOException("Cannot save ${target.name}")
         } finally {
             temporary.delete()
         }
+        return used
     }
 
     private val system = setOf("/proc", "/sys", "/dev")

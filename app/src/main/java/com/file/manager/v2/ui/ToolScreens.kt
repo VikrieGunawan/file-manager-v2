@@ -7,9 +7,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,6 +19,8 @@ import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
 import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.Files
+import com.file.manager.v2.data.Markdown
+import com.file.manager.v2.data.MdBlock
 import com.file.manager.v2.data.TrashEntry
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -150,12 +154,18 @@ fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
+fun EditorScreen(viewModel: FileViewModel, file: File, preview: Boolean, onBack: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
     val scope = rememberCoroutineScope()
+    val rendered = Markdown.supports(file)
     var confirmDiscard by remember { mutableStateOf(false) }
+    var previewing by rememberSaveable(file) { mutableStateOf(preview && rendered) }
     val content = if (viewModel.draftFile == file) viewModel.draft else null
     val dirty = viewModel.draftFile == file && viewModel.draftChanged
+    val style = markdownStyle()
+    val blocks by produceState<List<MdBlock>?>(null, content, previewing) {
+        value = if (previewing && content != null) withContext(Dispatchers.Default) { Markdown.parse(content) } else null
+    }
 
     fun close() {
         viewModel.closeDraft()
@@ -168,10 +178,15 @@ fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
 
     fun save(text: String) {
         scope.launch {
-            withContext(Dispatchers.IO) { runCatching { Files.writeText(file, text) } }
-                .onSuccess {
+            val charset = viewModel.draftCharset
+            withContext(Dispatchers.IO) { runCatching { Files.writeText(file, text, charset, viewModel.draftBom) } }
+                .onSuccess { used ->
+                    if (used != charset) {
+                        viewModel.draftCharset = used
+                        viewModel.draftBom = false
+                    }
                     viewModel.draftChanged = viewModel.draft != text
-                    viewModel.message = "Saved"
+                    viewModel.message = if (used == charset) "Saved" else "Saved as $used"
                     viewModel.refresh()
                 }
                 .onFailure { viewModel.message = it.message }
@@ -181,9 +196,11 @@ fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
     LaunchedEffect(file) {
         if (viewModel.draftFile == file) return@LaunchedEffect
         viewModel.closeDraft()
-        withContext(Dispatchers.IO) { runCatching { Files.readText(file) } }
+        withContext(Dispatchers.IO) { runCatching { Files.readDoc(file) } }
             .onSuccess {
-                viewModel.draft = it
+                viewModel.draft = it.text
+                viewModel.draftCharset = it.charset
+                viewModel.draftBom = it.bom
                 viewModel.draftFile = file
             }
             .onFailure {
@@ -198,10 +215,15 @@ fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
         topBar = {
             BackBar(
                 title = file.name,
-                subtitle = if (dirty) "Unsaved changes" else "",
+                subtitle = if (dirty) "${viewModel.draftCharset}  |  Unsaved changes" else if (content == null) "" else viewModel.draftCharset,
                 scrollBehavior = scrollBehavior,
                 onBack = { leave() }
             ) {
+                if (rendered) {
+                    IconButton(onClick = { previewing = !previewing }, enabled = content != null) {
+                        HeaderIcon(if (previewing) R.drawable.ic3d_edit else R.drawable.ic3d_markdown, if (previewing) "Edit" else "Preview")
+                    }
+                }
                 IconButton(onClick = { content?.let { save(it) } }, enabled = dirty) {
                     HeaderIcon(R.drawable.ic3d_storage, "Save", dirty)
                 }
@@ -209,10 +231,14 @@ fun EditorScreen(viewModel: FileViewModel, file: File, onBack: () -> Unit) {
         }
     ) { padding ->
         PageList(scrollBehavior, padding, 0.dp) {
-            item {
-                if (content == null) {
-                    EmptyState(true, "")
-                } else {
+            val shown = blocks
+            if (content == null || (previewing && shown == null)) {
+                item { EmptyState(true, "") }
+            } else if (previewing && shown != null) {
+                if (shown.isEmpty()) item { EmptyState(false, "Nothing to preview") }
+                markdown(shown, file, style)
+            } else {
+                item {
                     TextField(
                         value = content,
                         onValueChange = {

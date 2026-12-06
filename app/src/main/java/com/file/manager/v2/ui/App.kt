@@ -55,7 +55,7 @@ sealed interface Route : NavKey {
     data class Collection(val name: String) : Route
 
     @Serializable
-    data class Editor(val path: String) : Route
+    data class Editor(val path: String, val preview: Boolean = false) : Route
 
     @Serializable
     data class Extract(val path: String) : Route
@@ -109,6 +109,7 @@ fun App(viewModel: FileViewModel) {
             val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
             val push: (Route) -> Unit = { if (backStack.lastOrNull() != it) backStack.add(it) }
             val edit: (File) -> Unit = { push(Route.Editor(it.absolutePath)) }
+            val preview: (File) -> Unit = { push(Route.Editor(it.absolutePath, true)) }
 
             LaunchedEffect(viewModel.requestedPage) {
                 if (viewModel.requestedPage != null) while (backStack.size > 1) backStack.removeLastOrNull()
@@ -134,7 +135,7 @@ fun App(viewModel: FileViewModel) {
                 entry<Route.RecycleBin> { RecycleBinScreen(viewModel, back) }
                 entry<Route.Cleaner> { CleanerScreen(viewModel, back) }
                 entry<Route.Collection> { CollectionScreen(viewModel, it.name, back, edit) }
-                entry<Route.Editor> { EditorScreen(viewModel, File(it.path), back) }
+                entry<Route.Editor> { EditorScreen(viewModel, File(it.path), it.preview, back) }
                 entry<Route.Extract> { ArchiveScreen(viewModel, File(it.path), back) }
                 entry<Route.Browse> { ArchiveBrowserScreen(viewModel, File(it.path), back) }
             }
@@ -148,7 +149,7 @@ fun App(viewModel: FileViewModel) {
                 onEdit = edit,
                 onSelect = menu?.takeIf { viewModel.menuSelectable }?.let { file -> { viewModel.toggle(file) } }
             )
-            OpenWithSheet(viewModel, edit)
+            OpenWithSheet(viewModel, edit, preview)
         }
     }
 }

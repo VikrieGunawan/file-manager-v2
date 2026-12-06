@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.file.manager.v2.FileViewModel
 import com.file.manager.v2.R
+import com.file.manager.v2.access.Access
 import com.file.manager.v2.data.ArchiveInfo
 import com.file.manager.v2.data.ArchiveItem
 import com.file.manager.v2.data.Archives
@@ -104,6 +105,11 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
                     }
                 },
                 actions = {
+                    if (!Access.isElevated(target)) {
+                        IconButton(onClick = { viewModel.openArchive(target) }) {
+                            HeaderIcon(R.drawable.ic3d_extract, "Extract")
+                        }
+                    }
                     IconButton(onClick = { viewModel.update { copy(grid = !grid) } }) {
                         HeaderIcon(if (preferences.grid) R.drawable.ic3d_list else R.drawable.ic3d_grid, "Change view")
                     }

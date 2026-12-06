@@ -46,6 +46,7 @@ import com.file.manager.v2.R
 import com.file.manager.v2.access.Access
 import com.file.manager.v2.data.Archives
 import com.file.manager.v2.data.Files
+import com.file.manager.v2.data.Markdown
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,7 +135,7 @@ private fun AppRow(app: AppTarget, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
+fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit, preview: (File) -> Unit) {
     val context = LocalContext.current
     val request = viewModel.openRequest
     var shown by remember { mutableStateOf<OpenRequest?>(null) }
@@ -229,6 +230,12 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit) {
                     clipboard.setPrimaryClip(ClipData.newPlainText("Path", file.absolutePath))
                     viewModel.message = "Path copied"
                     dismiss()
+                }
+                if (editable && !temporary && Markdown.supports(file)) {
+                    QuickAction(R.drawable.ic3d_markdown, "Preview") {
+                        dismiss()
+                        preview(file)
+                    }
                 }
                 if (editable && !temporary) {
                     QuickAction(R.drawable.ic3d_edit, "Edit text") {

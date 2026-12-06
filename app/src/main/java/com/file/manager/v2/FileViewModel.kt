@@ -110,6 +110,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     var draftFile by mutableStateOf<File?>(null)
     var draft by mutableStateOf<String?>(null)
     var draftChanged by mutableStateOf(false)
+    var draftCharset by mutableStateOf("UTF-8")
+    var draftBom by mutableStateOf(false)
     var indexing by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
@@ -446,6 +448,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
         draftFile = null
         draft = null
         draftChanged = false
+        draftCharset = "UTF-8"
+        draftBom = false
     }
 
     fun update(change: Preferences.() -> Preferences) {
