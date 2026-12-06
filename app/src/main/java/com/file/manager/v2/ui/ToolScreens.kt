@@ -32,7 +32,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 
 @Composable
 fun BackBar(
@@ -42,7 +41,7 @@ fun BackBar(
     subtitle: String = "",
     action: @Composable () -> Unit = {}
 ) {
-    TopAppBar(
+    AppTopBar(
         title = title,
         subtitle = subtitle,
         scrollBehavior = scrollBehavior,

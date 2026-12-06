@@ -30,7 +30,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -52,7 +51,7 @@ fun HomeScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) {
     val primary = viewModel.volumes.first().root
     Scaffold(
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = "Home",
                 largeTitle = "File Manager",
                 scrollBehavior = scrollBehavior,

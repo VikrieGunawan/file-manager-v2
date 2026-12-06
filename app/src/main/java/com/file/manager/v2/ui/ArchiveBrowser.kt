@@ -38,7 +38,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 
 private class Listing(val source: File?, val info: ArchiveInfo?, val error: String?)
 
@@ -95,7 +94,7 @@ fun ArchiveBrowserScreen(viewModel: FileViewModel, target: File, onBack: () -> U
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = if (folder.isEmpty()) target.name else folder.substringAfterLast('/'),
                 subtitle = "${shown.count { it.directory }} folder(s), ${shown.count { !it.directory }} file(s)",
                 scrollBehavior = scrollBehavior,

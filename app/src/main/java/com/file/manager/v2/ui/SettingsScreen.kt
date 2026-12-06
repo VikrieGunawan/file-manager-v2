@@ -21,7 +21,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -41,7 +40,7 @@ fun SettingsScreen(viewModel: FileViewModel, bottom: Dp, push: (Route) -> Unit) 
     val preferences = viewModel.preferences
     var confirmReset by remember { mutableStateOf(false) }
     Scaffold(
-        topBar = { TopAppBar(title = "Settings", scrollBehavior = scrollBehavior) },
+        topBar = { AppTopBar(title = "Settings", scrollBehavior = scrollBehavior) },
         popupHost = {}
     ) { padding ->
         PageList(scrollBehavior, padding, bottom) {

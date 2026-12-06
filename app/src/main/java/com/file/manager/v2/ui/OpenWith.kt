@@ -45,6 +45,7 @@ import com.file.manager.v2.OpenRequest
 import com.file.manager.v2.R
 import com.file.manager.v2.access.Access
 import com.file.manager.v2.data.Archives
+import com.file.manager.v2.data.Category
 import com.file.manager.v2.data.Files
 import com.file.manager.v2.data.Markdown
 import java.io.File
@@ -135,7 +136,7 @@ private fun AppRow(app: AppTarget, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit, preview: (File) -> Unit) {
+fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit, preview: (File) -> Unit, photo: (File) -> Unit) {
     val context = LocalContext.current
     val request = viewModel.openRequest
     var shown by remember { mutableStateOf<OpenRequest?>(null) }
@@ -230,6 +231,12 @@ fun OpenWithSheet(viewModel: FileViewModel, edit: (File) -> Unit, preview: (File
                     clipboard.setPrimaryClip(ClipData.newPlainText("Path", file.absolutePath))
                     viewModel.message = "Path copied"
                     dismiss()
+                }
+                if (Category.of(file) == Category.Images && file.extension.lowercase() != "svg") {
+                    QuickAction(R.drawable.ic3d_picture, "Preview") {
+                        dismiss()
+                        photo(file)
+                    }
                 }
                 if (editable && !temporary && Markdown.supports(file)) {
                     QuickAction(R.drawable.ic3d_markdown, "Preview") {

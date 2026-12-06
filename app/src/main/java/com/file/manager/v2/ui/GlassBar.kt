@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.file.manager.v2.ui.glass.LiquidBottomTab
 import com.file.manager.v2.ui.glass.LiquidBottomTabs
-import com.file.manager.v2.ui.glass.LocalLiquidTabTint
 import com.kyant.backdrop.Backdrop
 import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -46,7 +45,7 @@ fun GlassNavigationBar(backdrop: Backdrop, items: List<BarItem>, selecting: Bool
         ) {
             items.forEach { item ->
                 LiquidBottomTab(onClick = item.onClick) {
-                    val tint = LocalLiquidTabTint.current ?: MiuixTheme.colorScheme.onSurface
+                    val tint = MiuixTheme.colorScheme.onSurface
                     AppIcon(item.art, Modifier.size(28.dp), tint = tint)
                     Text(item.label, fontSize = 11.sp, color = tint)
                 }
@@ -83,7 +82,7 @@ fun RowScope.ArtNavigationItem(item: BarItem, highlighted: Boolean) {
     ) {
         AppIcon(
             item.art,
-            tint = if (item.selected) MiuixTheme.colorScheme.primary else color,
+            tint = color,
             modifier = Modifier
                 .padding(top = 6.dp)
                 .size(30.dp)
