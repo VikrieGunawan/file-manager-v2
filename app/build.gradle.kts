@@ -16,8 +16,8 @@ android {
         applicationId = "com.file.manager.v2"
         minSdk = 28
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.0.0-beta"
+        versionCode = 19
+        versionName = "1.0.1-beta"
     }
 
     val keystore = System.getenv("KEYSTORE_FILE")

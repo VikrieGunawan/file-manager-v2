@@ -109,7 +109,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
     val loading: Boolean
         get() = listing || finding
     var draftFile by mutableStateOf<File?>(null)
-    var draft by mutableStateOf<String?>(null)
+    var draftParts by mutableStateOf<List<String>?>(null)
+    var draftPage by mutableStateOf(0)
     var draftChanged by mutableStateOf(false)
     var draftCharset by mutableStateOf("UTF-8")
     var draftBom by mutableStateOf(false)
@@ -448,7 +449,8 @@ class FileViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeDraft() {
         draftFile = null
-        draft = null
+        draftParts = null
+        draftPage = 0
         draftChanged = false
         draftCharset = "UTF-8"
         draftBom = false

@@ -1,7 +1,20 @@
 package com.file.manager.v2.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -247,6 +260,50 @@ fun RecycleBinScreen(viewModel: FileViewModel, onBack: () -> Unit) {
     }
 }
 
+private const val PAGE = 50_000
+
+private fun paginate(text: String): List<String> {
+    if (text.length <= PAGE * 3 / 2) return listOf(text)
+    val out = ArrayList<String>()
+    var start = 0
+    while (start < text.length) {
+        var end = minOf(start + PAGE, text.length)
+        if (end < text.length) {
+            val newline = text.lastIndexOf('\n', end - 1)
+            if (newline > start + PAGE / 2) {
+                end = newline + 1
+            } else if (Character.isHighSurrogate(text[end - 1])) {
+                end--
+            }
+        }
+        out += text.substring(start, end)
+        start = end
+    }
+    return out
+}
+
+@Composable
+private fun LoadingCard(phase: String, fraction: Float?, detail: String) {
+    val smooth by animateFloatAsState(fraction ?: 0f, tween(150), label = "loading")
+    SectionCard {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(phase, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                if (fraction != null) Text("${(smooth * 100).toInt()}%", fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), progress = if (fraction == null) null else smooth)
+            if (detail.isNotEmpty()) {
+                Text(
+                    detail,
+                    Modifier.padding(top = 10.dp),
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun EditorScreen(viewModel: FileViewModel, file: File, preview: Boolean, onBack: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -254,11 +311,20 @@ fun EditorScreen(viewModel: FileViewModel, file: File, preview: Boolean, onBack:
     val rendered = Markdown.supports(file)
     var confirmDiscard by remember { mutableStateOf(false) }
     var previewing by rememberSaveable(file) { mutableStateOf(preview && rendered) }
-    val content = if (viewModel.draftFile == file) viewModel.draft else null
+    var phase by remember(file) { mutableStateOf("Reading file") }
+    var fraction by remember(file) { mutableFloatStateOf(0f) }
+    var loaded by remember(file) { mutableLongStateOf(0L) }
+    var total by remember(file) { mutableLongStateOf(0L) }
+    val parts = if (viewModel.draftFile == file) viewModel.draftParts else null
+    val page = viewModel.draftPage
     val dirty = viewModel.draftFile == file && viewModel.draftChanged
     val style = markdownStyle()
-    val blocks by produceState<List<MdBlock>?>(null, content, previewing) {
-        value = if (previewing && content != null) withContext(Dispatchers.Default) { Markdown.parse(content) } else null
+    val blocks by produceState<List<MdBlock>?>(null, parts, previewing) {
+        value = if (previewing && parts != null) {
+            withContext(Dispatchers.Default) { Markdown.parse(parts.joinToString("")) }
+        } else {
+            null
+        }
     }
 
     fun close() {
@@ -270,16 +336,18 @@ fun EditorScreen(viewModel: FileViewModel, file: File, preview: Boolean, onBack:
         if (dirty) confirmDiscard = true else close()
     }
 
-    fun save(text: String) {
+    fun save() {
+        val snapshot = parts ?: return
         scope.launch {
             val charset = viewModel.draftCharset
-            withContext(Dispatchers.IO) { runCatching { Files.writeText(file, text, charset, viewModel.draftBom) } }
+            val bom = viewModel.draftBom
+            withContext(Dispatchers.IO) { runCatching { Files.writeText(file, snapshot.joinToString(""), charset, bom) } }
                 .onSuccess { used ->
                     if (used != charset) {
                         viewModel.draftCharset = used
                         viewModel.draftBom = false
                     }
-                    viewModel.draftChanged = viewModel.draft != text
+                    viewModel.draftChanged = viewModel.draftParts != snapshot
                     viewModel.message = if (used == charset) "Saved" else "Saved as $used"
                     viewModel.refresh()
                 }
@@ -290,11 +358,25 @@ fun EditorScreen(viewModel: FileViewModel, file: File, preview: Boolean, onBack:
     LaunchedEffect(file) {
         if (viewModel.draftFile == file) return@LaunchedEffect
         viewModel.closeDraft()
-        withContext(Dispatchers.IO) { runCatching { Files.readDoc(file) } }
-            .onSuccess {
-                viewModel.draft = it.text
-                viewModel.draftCharset = it.charset
-                viewModel.draftBom = it.bom
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val doc = Files.readDoc(file) { done, all ->
+                    ensureActive()
+                    loaded = done
+                    total = all
+                    fraction = (done.toFloat() / all).coerceIn(0f, 1f)
+                    if (done >= all) phase = "Decoding text"
+                }
+                ensureActive()
+                phase = "Preparing editor"
+                doc to paginate(doc.text)
+            }
+        }
+            .onSuccess { (doc, pages) ->
+                viewModel.draftParts = pages
+                viewModel.draftPage = 0
+                viewModel.draftCharset = doc.charset
+                viewModel.draftBom = doc.bom
                 viewModel.draftFile = file
             }
             .onFailure {
@@ -309,38 +391,87 @@ fun EditorScreen(viewModel: FileViewModel, file: File, preview: Boolean, onBack:
         topBar = {
             BackBar(
                 title = file.name,
-                subtitle = if (dirty) "${viewModel.draftCharset}  |  Unsaved changes" else if (content == null) "" else viewModel.draftCharset,
+                subtitle = when {
+                    parts == null -> ""
+                    dirty -> "${viewModel.draftCharset}  |  Unsaved changes"
+                    else -> viewModel.draftCharset
+                },
                 scrollBehavior = scrollBehavior,
                 onBack = { leave() }
             ) {
                 if (rendered) {
-                    IconButton(onClick = { previewing = !previewing }, enabled = content != null) {
+                    IconButton(onClick = { previewing = !previewing }, enabled = parts != null) {
                         HeaderIcon(if (previewing) R.drawable.ic3d_edit else R.drawable.ic3d_markdown, if (previewing) "Edit" else "Preview")
                     }
                 }
-                IconButton(onClick = { content?.let { save(it) } }, enabled = dirty) {
+                IconButton(onClick = { save() }, enabled = dirty) {
                     HeaderIcon(R.drawable.ic3d_storage, "Save", dirty)
                 }
             }
         }
     ) { padding ->
-        PageList(scrollBehavior, padding, 0.dp) {
-            val shown = blocks
-            if (content == null || (previewing && shown == null)) {
-                item { EmptyState(true, "") }
-            } else if (previewing && shown != null) {
-                if (shown.isEmpty()) item { EmptyState(false, "Nothing to preview") }
-                markdown(shown, file, style)
-            } else {
-                item {
+        val shown = blocks
+        if (parts != null && !previewing) {
+            val index = page.coerceIn(0, parts.lastIndex)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding())
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (parts.size > 1) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            text = "Previous",
+                            onClick = { viewModel.draftPage = index - 1 },
+                            enabled = index > 0,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("Part ${index + 1} of ${parts.size}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        TextButton(
+                            text = "Next",
+                            onClick = { viewModel.draftPage = index + 1 },
+                            enabled = index < parts.lastIndex,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                key(index) {
                     TextField(
-                        value = content,
-                        onValueChange = {
-                            if (it != viewModel.draft) viewModel.draftChanged = true
-                            viewModel.draft = it
+                        value = parts[index],
+                        onValueChange = { value ->
+                            val list = viewModel.draftParts.orEmpty()
+                            if (index < list.size && value != list[index]) {
+                                viewModel.draftParts = list.toMutableList().also { it[index] = value }
+                                viewModel.draftChanged = true
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().padding(12.dp)
                     )
+                }
+            }
+        } else {
+            PageList(scrollBehavior, padding, 0.dp) {
+                if (parts == null) {
+                    item {
+                        LoadingCard(
+                            phase,
+                            if (phase == "Reading file") fraction else null,
+                            if (total > 0L && phase == "Reading file") "${Files.formatSize(loaded)} of ${Files.formatSize(total)}" else ""
+                        )
+                    }
+                } else if (shown == null) {
+                    item { LoadingCard("Rendering preview", null, "") }
+                } else {
+                    if (shown.isEmpty()) item { EmptyState(false, "Nothing to preview") }
+                    markdown(shown, file, style)
                 }
             }
         }

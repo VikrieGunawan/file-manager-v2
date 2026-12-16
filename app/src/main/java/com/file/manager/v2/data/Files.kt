@@ -202,9 +202,10 @@ object Files {
 
     fun editable(file: File): Boolean = runCatching { readDoc(file) }.isSuccess
 
-    fun readDoc(file: File): TextDoc {
+    fun readDoc(file: File, progress: (Long, Long) -> Unit = { _, _ -> }): TextDoc {
         val source = Access.resolve(file)
         if (source.length() > EDIT_LIMIT) throw IOException("File is too large to edit")
+        val total = source.length().coerceAtLeast(1L)
         val bytes = Access.input(source).use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(65536)
@@ -212,10 +213,12 @@ object Files {
                 val read = input.read(buffer)
                 if (read < 0) break
                 output.write(buffer, 0, read)
+                progress(output.size().toLong(), total)
             }
             output.toByteArray()
         }
         if (bytes.size > EDIT_LIMIT) throw IOException("File is too large to edit")
+        progress(total, total)
         return decode(bytes)
     }
 
