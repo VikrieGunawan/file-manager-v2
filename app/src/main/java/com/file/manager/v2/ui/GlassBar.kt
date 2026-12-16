@@ -45,7 +45,7 @@ fun GlassNavigationBar(backdrop: Backdrop, items: List<BarItem>, selecting: Bool
         ) {
             items.forEach { item ->
                 LiquidBottomTab(onClick = item.onClick) {
-                    val tint = MiuixTheme.colorScheme.onSurface
+                    val tint = if (item.selected && !selecting) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
                     AppIcon(item.art, Modifier.size(28.dp), tint = tint)
                     Text(item.label, fontSize = 11.sp, color = tint)
                 }
@@ -55,7 +55,7 @@ fun GlassNavigationBar(backdrop: Backdrop, items: List<BarItem>, selecting: Bool
 }
 
 @Composable
-fun RowScope.ArtNavigationItem(item: BarItem, highlighted: Boolean) {
+fun RowScope.ArtNavigationItem(item: BarItem, highlighted: Boolean, accent: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val opacity by animateFloatAsState(
@@ -66,7 +66,7 @@ fun RowScope.ArtNavigationItem(item: BarItem, highlighted: Boolean) {
         }
     )
     val scale by animateFloatAsState(if (item.selected) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy))
-    val color = MiuixTheme.colorScheme.onSurfaceContainer
+    val color = if (accent) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer
     Column(
         Modifier
             .height(NavigationBarDefaults.ItemHeight)

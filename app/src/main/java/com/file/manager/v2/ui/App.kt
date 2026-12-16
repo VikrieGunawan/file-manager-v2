@@ -204,7 +204,7 @@ private fun MainScreen(viewModel: FileViewModel, active: Boolean, push: (Route) 
                 GlassNavigationBar(backdrop, items, selecting) { pager.targetPage }
             } else {
                 NavigationBar {
-                    items.forEach { ArtNavigationItem(it, highlighted = selecting || it.selected) }
+                    items.forEach { ArtNavigationItem(it, highlighted = selecting || it.selected, accent = !selecting && it.selected) }
                 }
             }
         }

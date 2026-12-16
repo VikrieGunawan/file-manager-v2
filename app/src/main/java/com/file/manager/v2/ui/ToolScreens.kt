@@ -48,6 +48,7 @@ import com.file.manager.v2.data.MdBlock
 import com.file.manager.v2.data.TrashEntry
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent

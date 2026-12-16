@@ -183,7 +183,7 @@ fun LiquidBottomTabs(
         val tabScale = remember(dampedDragAnimation) {
             { lerp(1f, 1.2f, dampedDragAnimation.pressProgress) }
         }
-        val selectedFill = accentColor.copy(alpha = 0.34f)
+        val selectedFill = if (isLightTheme) Color(0xFFF1F1F4) else Color(0xFF2C2C31)
 
         CompositionLocalProvider(
             LocalLiquidTabTint provides accentColor,
@@ -249,7 +249,11 @@ fun LiquidBottomTabs(
                     },
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
-                        drawRect(accentColor.copy(alpha = 0.34f), alpha = 1f - progress)
+                        drawRect(
+                            if (isLightTheme) Color.Black.copy(0.1f)
+                            else Color.White.copy(0.1f),
+                            alpha = 1f - progress
+                        )
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     }
                 )
