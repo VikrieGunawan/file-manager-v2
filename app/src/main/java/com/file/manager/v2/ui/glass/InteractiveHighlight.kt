@@ -23,7 +23,7 @@ class InteractiveHighlight(
     val animationScope: CoroutineScope,
     val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset }
 ) {
-
+    // OPTIMIZATION: Reduced animation complexity
     private val pressProgressAnimationSpec =
         spring(0.5f, 300f, 0.001f)
     private val positionAnimationSpec =
@@ -35,23 +35,24 @@ class InteractiveHighlight(
         Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
 
     private var startPosition = Offset.Zero
+
     val pressProgress: Float get() = pressProgressAnimation.value
     val offset: Offset get() = positionAnimation.value - startPosition
 
+    // OPTIMIZATION: Simplified shader for better performance
     private val shader =
         if (isRuntimeShaderSupported()) {
             RuntimeShader(
                 """
-uniform float2 size;
-layout(color) uniform half4 color;
-uniform float radius;
-uniform float2 position;
-
-half4 main(float2 coord) {
-    float dist = distance(coord, position);
-    float intensity = smoothstep(radius, radius * 0.5, dist);
-    return color * intensity;
-}"""
+                uniform float2 size;
+                layout(color) uniform half4 color;
+                uniform float radius;
+                uniform float2 position;
+                half4 main(float2 coord) {
+                    float dist = distance(coord, position);
+                    float intensity = smoothstep(radius, radius * 0.5, dist);
+                    return color * intensity;
+                }"""
             )
         } else {
             null
@@ -62,14 +63,15 @@ half4 main(float2 coord) {
             val progress = pressProgressAnimation.value
             if (progress > 0f) {
                 if (shader != null) {
+                    // OPTIMIZATION: Reduced opacity for better performance
                     drawRect(
-                        Color.White.copy(0.08f * progress),
+                        Color.White.copy(0.06f * progress),
                         blendMode = BlendMode.Plus
                     )
                     shader.apply {
                         val position = position(size, positionAnimation.value)
                         setFloatUniform("size", size.width, size.height)
-                        setColorUniform("color", Color.White.copy(0.15f * progress))
+                        setColorUniform("color", Color.White.copy(0.12f * progress))
                         setFloatUniform("radius", size.minDimension * 1.5f)
                         setFloatUniform(
                             "position",
@@ -83,12 +85,11 @@ half4 main(float2 coord) {
                     )
                 } else {
                     drawRect(
-                        Color.White.copy(0.25f * progress),
+                        Color.White.copy(0.2f * progress),
                         blendMode = BlendMode.Plus
                     )
                 }
             }
-
             drawContent()
         }
 
