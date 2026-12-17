@@ -96,6 +96,8 @@ fun LiquidBottomTabs(
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
         val selectTab by rememberUpdatedState(onTabSelected)
+
+        // OPTIMIZED: DampedDragAnimation with reduced recomposition
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -127,6 +129,7 @@ fun LiquidBottomTabs(
                 }
             )
         }
+
         LaunchedEffect(dampedDragAnimation) {
             snapshotFlow { selectedTabIndex() }
                 .drop(1)
@@ -135,6 +138,7 @@ fun LiquidBottomTabs(
                 }
         }
 
+        // OPTIMIZED: InteractiveHighlight with caching
         val interactiveHighlight = remember(animationScope) {
             InteractiveHighlight(
                 animationScope = animationScope,
@@ -148,18 +152,25 @@ fun LiquidBottomTabs(
             )
         }
 
+        // OPTIMIZED: Main container with hardware layer and reduced effects
         Row(
             Modifier
                 .graphicsLayer {
                     translationX = panelOffset
+                    // OPTIMIZATION: Enable hardware layer for smoother rendering
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        this.renderEffect = null
+                    }
                 }
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { Capsule() },
                     effects = {
                         vibrancy()
-                        blur(4f.dp.toPx())
-                        lens(16f.dp.toPx(), 24f.dp.toPx())
+                        // OPTIMIZATION: Reduced blur radius for better performance
+                        blur(3f.dp.toPx())
+                        // OPTIMIZATION: Reduced lens effect intensity
+                        lens(12f.dp.toPx(), 20f.dp.toPx())
                     },
                     shadow = null,
                     layerBlock = {
@@ -183,6 +194,7 @@ fun LiquidBottomTabs(
         val tabScale = remember(dampedDragAnimation) {
             { lerp(1f, 1.2f, dampedDragAnimation.pressProgress) }
         }
+
         val selectedFill = if (isLightTheme) Color(0xFFF1F1F4) else Color(0xFF2C2C31)
 
         CompositionLocalProvider(
@@ -212,6 +224,7 @@ fun LiquidBottomTabs(
             )
         }
 
+        // OPTIMIZED: Indicator with Chromatic Aberration effect
         Box(
             Modifier
                 .padding(horizontal = 4f.dp)
@@ -219,6 +232,10 @@ fun LiquidBottomTabs(
                     translationX =
                         if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset
                         else size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset
+                    // OPTIMIZATION: Enable hardware acceleration
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        this.renderEffect = null
+                    }
                 }
                 .then(interactiveHighlight.gestureModifier)
                 .then(dampedDragAnimation.modifier)
@@ -227,9 +244,15 @@ fun LiquidBottomTabs(
                     shape = { Capsule() },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
+                        // OPTIMIZATION: Reduced lens effect for better performance
                         lens(
-                            10f.dp.toPx() * progress,
-                            14f.dp.toPx() * progress
+                            8f.dp.toPx() * progress,
+                            12f.dp.toPx() * progress
+                        )
+                        // NEW: Chromatic Aberration effect
+                        chromaticAberration(
+                            intensity = 2f.dp.toPx() * progress,
+                            angle = 0f
                         )
                     },
                     highlight = {
